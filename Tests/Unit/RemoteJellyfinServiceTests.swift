@@ -39,6 +39,34 @@ struct RemoteJellyfinServiceTests {
         await #expect(throws: CancellationError.self) { try await service(.failure(.cancelled)).server() }
     }
 
+    @Test func quickConnectReturnsASession() async throws {
+        let host = "\(UUID().uuidString.lowercased()).test"
+        StubServer.set(.json(#"{"Code":"482913","Secret":"abc"}"#), for: host, path: "/QuickConnect/Initiate")
+        StubServer.set(.json(#"{"Authenticated":false}"#), for: host, path: "/QuickConnect/Connect")
+        let url = URL(string: "http://\(host)")!
+        let service = RemoteJellyfinService(url: url, deviceID: "test", session: .stubbed)
+        let request = try await service.startQuickConnect()
+        #expect(request.code == "482913")
+        #expect(try await service.finishQuickConnect(request) == nil)
+
+        StubServer.set(.json(#"{"Authenticated":true}"#), for: host, path: "/QuickConnect/Connect")
+        StubServer.set(
+            .json(#"{"AccessToken":"token","User":{"Id":"user"}}"#), for: host, path: "/Users/AuthenticateWithQuickConnect"
+        )
+        #expect(try await service.finishQuickConnect(request) == Session(server: url, userID: "user", accessToken: "token"))
+    }
+
+    @Test func quickConnectProblemsAreSpecific() async {
+        let host = "\(UUID().uuidString.lowercased()).test"
+        StubServer.set(.status(401), for: host, path: "/QuickConnect/Initiate")
+        StubServer.set(.status(404), for: host, path: "/QuickConnect/Connect")
+        let service = RemoteJellyfinService(url: URL(string: "http://\(host)")!, deviceID: "test", session: .stubbed)
+        await #expect(throws: JellyfinError.quickConnectOff) { try await service.startQuickConnect() }
+        await #expect(throws: JellyfinError.codeExpired) {
+            try await service.finishQuickConnect(.init(code: "1", secret: "s"))
+        }
+    }
+
     @Test func keepsThePathInTheAddress() async throws {
         let url = URL(string: "http://\(UUID().uuidString.lowercased()).test/jellyfin")!
         StubServer.set(.jellyfin("12.1.0"), for: url.host()!, path: "/jellyfin/System/Info/Public")
@@ -66,6 +94,14 @@ struct RemoteJellyfinServiceTests {
         let url = try #require(ServerAddress.url(from: text))
         let info = try await RemoteJellyfinService(url: url, deviceID: UUID().uuidString).server()
         #expect(!info.name.isEmpty)
+
+        let service = RemoteJellyfinService(url: url, deviceID: UUID().uuidString)
+        let request = try await service.startQuickConnect()
+        #expect(request.code.count == 6)
+        #expect(try await service.finishQuickConnect(request) == nil)
+        await #expect(throws: JellyfinError.codeExpired) {
+            try await service.finishQuickConnect(.init(code: "0", secret: "unknown"))
+        }
     }
 
     /// Each test gets its own host name, so tests can run at the same time.

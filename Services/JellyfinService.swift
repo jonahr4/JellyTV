@@ -4,6 +4,11 @@ import Foundation
 protocol JellyfinService: Sendable {
     /// Checks that the server is there and supported. Works without signing in.
     func server() async throws -> ServerInfo
+    /// Asks for a code that someone approves on another device.
+    func startQuickConnect() async throws -> QuickConnectRequest
+    /// Nil until the code is approved.
+    func finishQuickConnect(_ request: QuickConnectRequest) async throws -> Session?
+
     func home() async throws -> HomeContent
     func movies() async throws -> [MediaItem]
 }
@@ -13,6 +18,11 @@ struct ServerInfo: Equatable, Sendable {
     let version: String
 }
 
+struct QuickConnectRequest: Equatable, Sendable {
+    let code: String
+    let secret: String
+}
+
 enum JellyfinError: Error, Equatable {
     /// Nothing answered, or the server is still starting.
     case offline
@@ -20,4 +30,6 @@ enum JellyfinError: Error, Equatable {
     case notJellyfin
     case unsupportedVersion(String)
     case notSignedIn
+    case quickConnectOff
+    case codeExpired
 }

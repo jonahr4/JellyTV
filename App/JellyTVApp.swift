@@ -2,18 +2,13 @@ import SwiftUI
 
 @main
 struct JellyTVApp: App {
-    private let service = FakeJellyfinService.fromEnvironment()
+    @State private var model = AppModel.live()
 
     var body: some Scene {
         WindowGroup {
-            if let service {
-                RootView(service: service)
-            } else {
-                ContentUnavailableView(
-                    "Not Connected",
-                    systemImage: "server.rack",
-                    description: Text("Signing in to a server isn't available yet.")
-                )
+            switch model.phase {
+            case .signedOut: SignInView(model: model)
+            case .signedIn(let service): RootView(service: service)
             }
         }
     }

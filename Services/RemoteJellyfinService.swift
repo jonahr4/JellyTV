@@ -7,12 +7,23 @@ struct RemoteJellyfinService: JellyfinService {
     static let oldestSupportedVersion = "12.1"
 
     private let client: JellyfinClient
+    private let url: URL
+    private let onSessionEnded: @Sendable () -> Void
 
-    /// `deviceID` should stay the same between launches once someone signs in.
-    init(url: URL, deviceID: String, session: URLSessionConfiguration = .server) {
+    /// `onSessionEnded` runs when the server stops accepting the token.
+    init(
+        url: URL,
+        deviceID: String,
+        accessToken: String? = nil,
+        session: URLSessionConfiguration = .server,
+        onSessionEnded: @escaping @Sendable () -> Void = {}
+    ) {
+        self.url = url
+        self.onSessionEnded = onSessionEnded
         client = JellyfinClient(
             configuration: .init(
                 url: url,
+                accessToken: accessToken,
                 client: "JellyTV",
                 deviceName: "Apple TV",
                 deviceID: deviceID,
@@ -23,12 +34,7 @@ struct RemoteJellyfinService: JellyfinService {
     }
 
     func server() async throws -> ServerInfo {
-        let info: PublicSystemInfo
-        do {
-            info = try await client.send(Paths.getPublicSystemInfo).value
-        } catch {
-            throw Self.translate(error)
-        }
+        let info = try await send(Paths.getPublicSystemInfo)
         guard info.productName?.contains("Jellyfin") == true, let version = info.version else {
             throw JellyfinError.notJellyfin
         }
@@ -38,12 +44,49 @@ struct RemoteJellyfinService: JellyfinService {
         return ServerInfo(name: info.serverName ?? "Jellyfin", version: version)
     }
 
+    func startQuickConnect() async throws -> QuickConnectRequest {
+        let result = try await send(Paths.initiateQuickConnect, errors: [401: .quickConnectOff])
+        guard let code = result.code, let secret = result.secret else { throw JellyfinError.notJellyfin }
+        return QuickConnectRequest(code: code, secret: secret)
+    }
+
+    func finishQuickConnect(_ request: QuickConnectRequest) async throws -> Session? {
+        let state = try await send(Paths.getQuickConnectState(secret: request.secret), errors: [404: .codeExpired])
+        guard state.isAuthenticated == true else { return nil }
+        return try session(
+            from: await send(
+                Paths.authenticateWithQuickConnect(.init(secret: request.secret)), errors: [401: .codeExpired]
+            )
+        )
+    }
+
     func home() async throws -> HomeContent {
         throw JellyfinError.notSignedIn
     }
 
     func movies() async throws -> [MediaItem] {
         throw JellyfinError.notSignedIn
+    }
+
+    private func session(from result: AuthenticationResult) throws -> Session {
+        guard let token = result.accessToken, let userID = result.user?.id else { throw JellyfinError.notJellyfin }
+        return Session(server: url, userID: userID, accessToken: token)
+    }
+
+    /// `errors` gives a status code a meaning specific to this request.
+    private func send<T: Decodable & Sendable>(
+        _ request: Request<T>, errors: [Int: JellyfinError] = [:]
+    ) async throws -> T {
+        do {
+            return try await client.send(request).value
+        } catch APIError.unacceptableStatusCode(let status) where errors[status] != nil {
+            throw errors[status]!
+        } catch APIError.unacceptableStatusCode(401) where client.accessToken != nil {
+            onSessionEnded()
+            throw JellyfinError.notSignedIn
+        } catch {
+            throw Self.translate(error)
+        }
     }
 
     private static func translate(_ error: any Error) -> any Error {

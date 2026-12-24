@@ -4,11 +4,13 @@ import Foundation
 struct FakeJellyfinService: JellyfinService {
     enum Mode: String {
         case library, empty, offline
+        /// Starts signed out. The code is approved after a few seconds.
+        case signIn = "signin"
     }
 
     let mode: Mode
 
-    /// Set `JELLYTV_FAKE` to library, empty, or offline.
+    /// Set `JELLYTV_FAKE` to library, empty, offline, or signin.
     static func fromEnvironment(
         _ environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> FakeJellyfinService? {
@@ -18,6 +20,17 @@ struct FakeJellyfinService: JellyfinService {
     func server() async throws -> ServerInfo {
         if mode == .offline { throw JellyfinError.offline }
         return ServerInfo(name: "Living Room", version: "12.1.0")
+    }
+
+    func startQuickConnect() async throws -> QuickConnectRequest {
+        if mode == .offline { throw JellyfinError.offline }
+        return QuickConnectRequest(code: "482913", secret: String(Date.now.timeIntervalSinceReferenceDate))
+    }
+
+    func finishQuickConnect(_ request: QuickConnectRequest) async throws -> Session? {
+        guard let started = Double(request.secret) else { throw JellyfinError.codeExpired }
+        guard Date.now.timeIntervalSinceReferenceDate - started > 5 else { return nil }
+        return Session(server: URL(string: "http://media.test")!, userID: "fake", accessToken: "fake")
     }
 
     func home() async throws -> HomeContent {
@@ -30,7 +43,7 @@ struct FakeJellyfinService: JellyfinService {
 
     func movies() async throws -> [MediaItem] {
         switch mode {
-        case .library: Self.library
+        case .library, .signIn: Self.library
         case .empty: []
         case .offline: throw JellyfinError.offline
         }

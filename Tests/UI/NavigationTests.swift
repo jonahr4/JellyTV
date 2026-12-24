@@ -2,9 +2,10 @@ import XCTest
 
 @MainActor
 final class NavigationTests: XCTestCase {
-    private func launch(_ mode: String) -> XCUIApplication {
+    private func launch(_ mode: String, reset: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
+        if reset { app.launchEnvironment["JELLYTV_FAKE_RESET"] = "1" }
         app.launchEnvironment["JELLYTV_FAKE"] = mode
         app.launch()
         return app
@@ -45,6 +46,36 @@ final class NavigationTests: XCTestCase {
         let app = launch("empty")
         XCTAssertTrue(app.staticTexts["No Movies Yet"].waitForExistence(timeout: 20))
         capture("empty", app)
+    }
+
+    func testSignInSurvivesRelaunch() {
+        var app = launch("signin", reset: true)
+        let address = app.textFields["signin.address"]
+        XCTAssertTrue(address.waitForExistence(timeout: 20))
+        capture("signin-address", app)
+        let remote = XCUIRemote.shared
+        remote.press(.select)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("media.test")
+        closeKeyboard(app)
+        remote.press(.down)
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["signin.code"].waitForExistence(timeout: 10))
+        capture("signin-code", app)
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 30))
+
+        app.terminate()
+        app = launch("signin")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+    }
+
+    /// Moves past the letters, numbers, and case rows to the keyboard's done button.
+    private func closeKeyboard(_ app: XCUIApplication) {
+        for _ in 0..<4 { XCUIRemote.shared.press(.down) }
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+        // Lets focus return to the field.
+        Thread.sleep(forTimeInterval: 1)
     }
 
     /// `scripts/export-screenshots.py` collects these by name.
