@@ -7,6 +7,8 @@
 - **Jellyfin 12.1 is the oldest supported server.** Newer versions are allowed so a server update doesn't lock the app out.
 - **Fake artwork is drawn in code.** This avoids licensing questions and downloads.
 - **Dedicated simulator named "JellyTV Test".** Keeps this project from disturbing other simulators.
+- **Sessions live in the Keychain.** They stay on one Apple TV and are never synced. The device ID is kept after signing out, so Jellyfin doesn't list the same Apple TV twice.
+- **Simulator builds are signed locally.** The Keychain refuses unsigned apps. This needs no Apple account or signing files.
 - **Public repo, hosted runners.** GitHub's standard `xcode-27` runner is free for public repos and has the same Xcode and tvOS versions as the MacBook. This replaces the plan to build on the Mac mini, which would be unsafe for a public repo.
 - **Private notes stay local.** `docs/private/` and design reference images are ignored by git.
 - **Plain HTTP is allowed.** The app connects straight to the server over a private network, so `App/Info.plist` sets `NSAllowsArbitraryLoads`. In the tvOS 27.2 simulator, `NSAllowsLocalNetworking` alone did not allow the connection. A narrower exception would put server details in this public repo. The tradeoff is that Apple's HTTPS requirement is off for every address, so the app should only contact the server typed in at sign-in. App Store review would ask for a justification.

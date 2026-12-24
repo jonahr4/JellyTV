@@ -2,8 +2,9 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 
 BUILD := build
+# "-" signs locally with no account. The Keychain refuses unsigned apps, even in the simulator.
 XCODEBUILD = xcodebuild -project JellyTV.xcodeproj -scheme JellyTV \
-	-destination "id=$$sim" -derivedDataPath $(BUILD)/DerivedData CODE_SIGNING_ALLOWED=NO -quiet
+	-destination "id=$$sim" -derivedDataPath $(BUILD)/DerivedData CODE_SIGN_IDENTITY=- -quiet
 
 .PHONY: setup generate build test screenshot verify clean
 
