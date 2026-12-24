@@ -5,6 +5,8 @@ enum AppleTVProfile {
     static let containers = "mp4,m4v,mov"
     static let videoCodecs = "hevc,h264"
     static let audioCodecs = "eac3,ac3,aac,alac,flac,mp3"
+    /// Audio Jellyfin can't pass through, such as DTS, becomes the first of these. It keeps 5.1 surround.
+    static let hlsAudioCodecs = "eac3,ac3,aac,alac,flac"
     /// Dolby Vision profile 7 is left out. Apple TV can't play its second layer.
     static let videoRanges = [
         "SDR", "HDR10", "HDR10Plus", "HLG",
@@ -46,8 +48,22 @@ enum AppleTVProfile {
             name: "Apple TV 4K",
             subtitleProfiles: [
                 SubtitleProfile(container: containers, format: "mov_text", method: .embed),
+                SubtitleProfile(format: "vtt", method: .hls),
             ],
-            transcodingProfiles: []
+            transcodingProfiles: [
+                TranscodingProfile(
+                    protocol: .hls,
+                    audioCodec: hlsAudioCodecs,
+                    // MP4 segments. Apple only accepts HEVC and Dolby Vision in HLS this way.
+                    container: "mp4",
+                    context: .streaming,
+                    enableSubtitlesInManifest: true,
+                    maxAudioChannels: "8",
+                    minSegments: 2,
+                    type: .video,
+                    videoCodec: videoCodecs
+                ),
+            ]
         )
     }
 

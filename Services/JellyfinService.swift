@@ -16,6 +16,8 @@ protocol JellyfinService: Sendable {
     func home() async throws -> HomeContent
     func movies() async throws -> [MediaItem]
     func playback(for itemID: String) async throws -> PlaybackSource
+    /// Stops the server's repackaging or transcoding job.
+    func endJob(for source: PlaybackSource) async throws
 }
 
 struct ServerInfo: Equatable, Sendable {

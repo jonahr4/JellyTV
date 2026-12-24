@@ -8,6 +8,7 @@
 - **Fake artwork is drawn in code.** This avoids licensing questions and downloads.
 - **Dedicated simulator named "JellyTV Test".** Keeps this project from disturbing other simulators.
 - **Apple's own player.** Movies open in AVKit's standard tvOS player. Jellyfin gets an exact list of what Apple TV 4K can open and picks direct play when it can. The player shows which method was used, to make testing easier.
+- **MKV plays through HLS.** Jellyfin repackages the file and copies the video as it is. Audio the Apple TV can't use, such as DTS, becomes another track or Dolby Digital Plus 5.1.
 - **HEVC must be tagged hvc1 or dvh1.** Apple's player refuses other tags. Jellyfin 12.1 fixes the tag without re-encoding.
 - **Dolby Vision profile 7 plays as HDR10.** Apple TV can't use its second layer.
 - **Sessions live in the Keychain.** They stay on one Apple TV and are never synced. The device ID is kept after signing out, so Jellyfin doesn't list the same Apple TV twice.

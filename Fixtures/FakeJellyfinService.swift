@@ -73,6 +73,8 @@ struct FakeJellyfinService: JellyfinService {
         )
     }
 
+    func endJob(for source: PlaybackSource) async throws {}
+
     static let library: [MediaItem] = [
         item("The Salt Road", 2024, 128, "A retired surveyor walks an abandoned trade route to find the town missing from every map she drew.", 0.42),
         item("Night Ferry", 2019, 97, "Eleven strangers share the last crossing of the season. Only ten bought a ticket.", 0.71),

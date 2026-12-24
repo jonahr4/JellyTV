@@ -67,6 +67,26 @@ struct PlaybackTests {
         #expect(!AppleTVProfile.videoRanges.contains("DOVIWithEL"))
     }
 
+    @Test func hlsKeepsVideoAndConvertsOnlyWhatItMust() throws {
+        let hls = try #require(AppleTVProfile.device.transcodingProfiles?.first)
+        #expect(hls.protocol == .hls)
+        #expect(hls.container == "mp4")
+        #expect(hls.videoCodec == "hevc,h264")
+        // DTS becomes the first codec here, which carries 5.1.
+        #expect(hls.audioCodec?.hasPrefix("eac3") == true)
+        #expect(hls.audioCodec?.contains("dts") == false)
+    }
+
+    @Test func endingAJobTellsTheServer() async throws {
+        StubServer.set(.json(""), for: host, path: "/Videos/ActiveEncodings")
+        let source = PlaybackSource(
+            itemID: "movie", sourceID: "m1", sessionID: "s1", url: URL(string: "http://\(host)")!, method: .repackaged
+        )
+        try await service.endJob(for: source)
+        StubServer.set(.status(503), for: host, path: "/Videos/ActiveEncodings")
+        await #expect(throws: JellyfinError.offline) { try await service.endJob(for: source) }
+    }
+
     @Test @MainActor func playsAMovie() async throws {
         let item = FakeJellyfinService.library[0]
         let model = PlayerModel(item: item, service: FakeJellyfinService(mode: .library))

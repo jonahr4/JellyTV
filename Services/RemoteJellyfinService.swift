@@ -9,6 +9,7 @@ struct RemoteJellyfinService: JellyfinService {
     let client: JellyfinClient
     let url: URL
     let userID: String?
+    let deviceID: String
     private let onSessionEnded: @Sendable () -> Void
 
     /// `onSessionEnded` runs when the server stops accepting the token.
@@ -21,6 +22,7 @@ struct RemoteJellyfinService: JellyfinService {
     ) {
         self.url = url
         userID = user?.userID
+        self.deviceID = deviceID
         self.onSessionEnded = onSessionEnded
         client = JellyfinClient(
             configuration: .init(
@@ -113,7 +115,7 @@ struct RemoteJellyfinService: JellyfinService {
         try await perform(errors: errors) { try await client.send(request).value }
     }
 
-    private func perform<T>(errors: [Int: JellyfinError] = [:], _ work: () async throws -> T) async throws -> T {
+    func perform<T>(errors: [Int: JellyfinError] = [:], _ work: () async throws -> T) async throws -> T {
         do {
             return try await work()
         } catch APIError.unacceptableStatusCode(let status) where errors[status] != nil {

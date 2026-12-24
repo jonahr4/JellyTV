@@ -30,10 +30,12 @@ final class PlayerModel {
     /// Runs until the movie ends, fails, or the task is cancelled.
     func run() async {
         state = .loading
+        endJob()
         do {
             let source = try await service.playback(for: item.id)
-            try Task.checkCancellation()
             self.source = source
+            // Closed while the server was getting ready. stop() already ran, so end the job here.
+            guard !Task.isCancelled else { return endJob() }
             // No title or address, so logs are safe to share.
             Self.log.notice("\(source.method.rawValue, privacy: .public) \(source.reasons.joined(separator: ", "), privacy: .public)")
             Self.prepareAudio()
@@ -53,6 +55,14 @@ final class PlayerModel {
     func stop() {
         player.pause()
         player.replaceCurrentItem(with: nil)
+        endJob()
+    }
+
+    /// Not tied to the screen, so it still finishes after the player closes.
+    private func endJob() {
+        guard let source else { return }
+        self.source = nil
+        Task { [service] in try? await service.endJob(for: source) }
     }
 
     private func follow(_ playerItem: AVPlayerItem) async {

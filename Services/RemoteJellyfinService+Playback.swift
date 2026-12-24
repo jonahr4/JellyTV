@@ -1,4 +1,5 @@
 import Foundation
+import Get
 import JellyfinAPI
 
 extension RemoteJellyfinService {
@@ -31,6 +32,16 @@ extension RemoteJellyfinService {
             itemID: itemID, sourceID: sourceID, sessionID: response.playSessionID, url: url,
             method: reasons.allSatisfy(Self.keepsVideo) ? .repackaged : .transcoded, reasons: reasons
         )
+    }
+
+    func endJob(for source: PlaybackSource) async throws {
+        guard source.method != .directPlay, let sessionID = source.sessionID else { return }
+        // The SDK leaves this call out.
+        let request = Request<Void>(
+            path: "/Videos/ActiveEncodings", method: .delete,
+            query: [("deviceId", deviceID), ("playSessionId", sessionID)]
+        )
+        try await perform { _ = try await client.send(request) }
     }
 
     /// AVPlayer picks a file reader from the extension, and can't send the usual sign-in header.
