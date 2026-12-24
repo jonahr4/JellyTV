@@ -34,6 +34,29 @@ extension RemoteJellyfinService {
         )
     }
 
+    func movie(_ id: String) async throws -> MediaItem {
+        guard let item = try await MediaItem(send(Paths.getItem(itemID: id, userID: userID))) else {
+            throw JellyfinError.notJellyfin
+        }
+        return item
+    }
+
+    func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {
+        let ticks = Int(max(report.seconds, 0) * MediaItem.ticksPerSecond)
+        guard report.event != .stopped else {
+            let info = PlaybackStopInfo(
+                itemID: source.itemID, mediaSourceID: source.sourceID, playSessionID: source.sessionID, positionTicks: ticks
+            )
+            return try await perform { _ = try await client.send(Paths.reportPlaybackStopped(info)) }
+        }
+        let info = PlaybackStateInfo(
+            canSeek: true, isPaused: report.isPaused, itemID: source.itemID, mediaSourceID: source.sourceID,
+            playMethod: source.method.reported, playSessionID: source.sessionID, positionTicks: ticks
+        )
+        let request = report.event == .started ? Paths.reportPlaybackStart(info) : Paths.reportPlaybackProgress(info)
+        try await perform { _ = try await client.send(request) }
+    }
+
     func endJob(for source: PlaybackSource) async throws {
         guard source.method != .directPlay, let sessionID = source.sessionID else { return }
         // The SDK leaves this call out.
@@ -68,5 +91,15 @@ extension RemoteJellyfinService {
     /// Container, tag, and audio problems are fixed without touching the picture.
     private static func keepsVideo(_ reason: String) -> Bool {
         reason.hasPrefix("Audio") || ["ContainerNotSupported", "VideoCodecTagNotSupported", "SecondaryAudioNotSupported"].contains(reason)
+    }
+}
+
+private extension PlaybackSource.Method {
+    var reported: PlayMethod {
+        switch self {
+        case .directPlay: .directPlay
+        case .repackaged: .directStream
+        case .transcoded: .transcode
+        }
     }
 }

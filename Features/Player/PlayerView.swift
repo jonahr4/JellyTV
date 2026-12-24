@@ -5,9 +5,15 @@ struct PlayerView: View {
     @State private var model: PlayerModel
     @State private var attempt = 0
     @Environment(\.dismiss) private var dismiss
+    /// Runs after the server knows the final position.
+    private let onClosed: () async -> Void
 
-    init(item: MediaItem, service: any JellyfinService) {
-        _model = State(initialValue: PlayerModel(item: item, service: service))
+    init(
+        item: MediaItem, startingAt seconds: Double?, service: any JellyfinService,
+        onClosed: @escaping () async -> Void
+    ) {
+        self.onClosed = onClosed
+        _model = State(initialValue: PlayerModel(item: item, startingAt: seconds, service: service))
     }
 
     var body: some View {
@@ -32,7 +38,12 @@ struct PlayerView: View {
         .ignoresSafeArea()
         .task(id: attempt) { await model.run() }
         .onChange(of: model.state) { if model.state == .finished { dismiss() } }
-        .onDisappear { model.stop() }
+        .onDisappear {
+            Task {
+                await model.stop()
+                await onClosed()
+            }
+        }
     }
 }
 

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Stands in for a server in tests, screenshots, and simulator runs.
 struct FakeJellyfinService: JellyfinService {
@@ -9,6 +10,8 @@ struct FakeJellyfinService: JellyfinService {
     }
 
     let mode: Mode
+    /// Positions reported since launch, in seconds, so fake progress behaves like a server's.
+    private static let positions = Mutex<[String: Double]>([:])
 
     /// Set `JELLYTV_FAKE` to library, empty, offline, or signin.
     static func fromEnvironment(
@@ -58,7 +61,7 @@ struct FakeJellyfinService: JellyfinService {
 
     func movies() async throws -> [MediaItem] {
         switch mode {
-        case .library, .signIn: Self.library
+        case .library, .signIn: Self.library.map(Self.updated)
         case .empty: []
         case .offline: throw JellyfinError.offline
         }
@@ -74,6 +77,25 @@ struct FakeJellyfinService: JellyfinService {
     }
 
     func endJob(for source: PlaybackSource) async throws {}
+
+    func movie(_ id: String) async throws -> MediaItem {
+        guard let item = try await movies().first(where: { $0.id == id }) else { throw JellyfinError.notJellyfin }
+        return item
+    }
+
+    func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {
+        Self.positions.withLock { $0[source.itemID] = report.seconds }
+    }
+
+    /// Like Jellyfin, clears the position once a movie is nearly over.
+    private static func updated(_ item: MediaItem) -> MediaItem {
+        guard let seconds = positions.withLock({ $0[item.id] }) else { return item }
+        var item = item
+        let fraction = seconds / Double(FakeMovie.seconds)
+        item.progress = (0.01...0.9).contains(fraction) ? fraction : nil
+        item.resumeSeconds = item.progress == nil ? nil : seconds
+        return item
+    }
 
     static let library: [MediaItem] = [
         item("The Salt Road", 2024, 128, "A retired surveyor walks an abandoned trade route to find the town missing from every map she drew.", 0.42),
@@ -93,6 +115,7 @@ struct FakeJellyfinService: JellyfinService {
     private static func item(
         _ title: String, _ year: Int, _ runtime: Int, _ overview: String, _ progress: Double? = nil
     ) -> MediaItem {
-        MediaItem(id: title, title: title, year: year, runtimeMinutes: runtime, overview: overview, progress: progress)
+        MediaItem(id: title, title: title, year: year, runtimeMinutes: runtime, overview: overview, progress: progress,
+                  resumeSeconds: progress.map { $0 * Double(FakeMovie.seconds) })
     }
 }

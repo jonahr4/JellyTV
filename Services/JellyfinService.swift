@@ -15,7 +15,11 @@ protocol JellyfinService: Sendable {
 
     func home() async throws -> HomeContent
     func movies() async throws -> [MediaItem]
+    /// One movie with its current progress.
+    func movie(_ id: String) async throws -> MediaItem
     func playback(for itemID: String) async throws -> PlaybackSource
+    /// Changes only the signed-in user's own progress.
+    func report(_ report: PlaybackReport, for source: PlaybackSource) async throws
     /// Stops the server's repackaging or transcoding job.
     func endJob(for source: PlaybackSource) async throws
 }

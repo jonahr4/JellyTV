@@ -1,5 +1,17 @@
 import Foundation
 
+/// A moment in playback, for keeping Jellyfin's resume position current.
+struct PlaybackReport: Equatable, Sendable {
+    enum Event: Sendable {
+        case started, progress, stopped
+    }
+
+    let event: Event
+    /// Always sent. Jellyfin marks a movie watched when a stop has no position.
+    let seconds: Double
+    let isPaused: Bool
+}
+
 /// What to open in the player, and how the server prepared it.
 struct PlaybackSource: Equatable, Sendable {
     enum Method: String, Sendable {

@@ -2,7 +2,7 @@ import AVFoundation
 import Observation
 import OSLog
 
-/// Loads one movie into the player and reports whether it worked.
+/// Loads one movie into the player, keeps the server's resume position current, and reports what went wrong.
 @MainActor @Observable
 final class PlayerModel {
     enum State: Equatable {
@@ -11,94 +11,178 @@ final class PlayerModel {
     }
 
     private enum Event: Sendable {
-        case status(AVPlayerItem.Status), ended, brokeOff
+        case status(AVPlayerItem.Status), moved, ended, brokeOff
     }
 
     private(set) var state = State.loading
-    private(set) var source: PlaybackSource?
     let player = AVPlayer()
 
     private let item: MediaItem
     private let service: any JellyfinService
+    private let reportInterval: Duration
+    private var start: Double?
+    private var source: PlaybackSource?
+    private var hasStarted = false
+    /// The last good position. The player forgets it after a failure.
+    private var position: Double
+    private var reconnects = 0
+    /// Reports go out one at a time, so a late progress report can't follow the stop.
+    @ObservationIgnored private var lastReport: Task<Void, Never>?
     private static let log = Logger(subsystem: "com.jonahrothman.jellytv", category: "playback")
 
-    init(item: MediaItem, service: any JellyfinService) {
+    init(
+        item: MediaItem, startingAt start: Double? = nil, service: any JellyfinService,
+        reportInterval: Duration = .seconds(10)
+    ) {
         self.item = item
+        self.start = start
         self.service = service
+        self.reportInterval = reportInterval
+        position = start ?? 0
     }
 
     /// Runs until the movie ends, fails, or the task is cancelled.
     func run() async {
-        state = .loading
-        endJob()
+        reconnects = 0
+        while !Task.isCancelled {
+            state = .loading
+            guard await playOnce() else { return }
+            // The connection dropped mid-movie. Pick up from the same place.
+            reconnects += 1
+            start = position
+            await finishSession()
+            try? await Task.sleep(for: .seconds(2))
+        }
+    }
+
+    /// Call when the player closes. Returns once the server has the final position.
+    func stop() async {
+        notePosition()
+        player.pause()
+        await finishSession()
+        player.replaceCurrentItem(with: nil)
+    }
+
+    /// Returns true when it's worth trying again.
+    private func playOnce() async -> Bool {
         do {
             let source = try await service.playback(for: item.id)
             self.source = source
+            hasStarted = false
             // Closed while the server was getting ready. stop() already ran, so end the job here.
-            guard !Task.isCancelled else { return endJob() }
+            guard !Task.isCancelled else {
+                await finishSession()
+                return false
+            }
             // No title or address, so logs are safe to share.
             Self.log.notice("\(source.method.rawValue, privacy: .public) \(source.reasons.joined(separator: ", "), privacy: .public)")
             Self.prepareAudio()
             let playerItem = AVPlayerItem(url: source.url)
             playerItem.externalMetadata = metadata(for: source)
             player.replaceCurrentItem(with: playerItem)
-            await follow(playerItem)
-        } catch is CancellationError {
-            return
+            let reporting = Task { await reportRegularly() }
+            defer { reporting.cancel() }
+            return await follow(playerItem)
         } catch JellyfinError.cannotPlay {
             state = .failed("Apple TV can't play this file's format.")
+        } catch JellyfinError.offline where canReconnect {
+            return true
+        } catch is CancellationError {
+            return false
         } catch {
             state = .failed("Check that the server is running, then try again.")
         }
+        return false
     }
 
-    func stop() {
-        player.pause()
-        player.replaceCurrentItem(with: nil)
-        endJob()
+    /// Only after something has played. A file that never opened won't get better.
+    private var canReconnect: Bool {
+        let hasPlayed = reconnects > 0 || position > (start ?? 0)
+        return hasPlayed && reconnects < 3
     }
 
-    /// Not tied to the screen, so it still finishes after the player closes.
-    private func endJob() {
-        guard let source else { return }
-        self.source = nil
-        Task { [service] in try? await service.endJob(for: source) }
-    }
-
-    private func follow(_ playerItem: AVPlayerItem) async {
+    private func follow(_ playerItem: AVPlayerItem) async -> Bool {
         let (events, continuation) = AsyncStream.makeStream(of: Event.self)
         let status = playerItem.observe(\.status, options: [.initial, .new]) { item, _ in
             continuation.yield(.status(item.status))
         }
+        let paused = player.observe(\.timeControlStatus) { _, _ in continuation.yield(.moved) }
         let center = NotificationCenter.default
         let tokens = [
             (AVPlayerItem.didPlayToEndTimeNotification, Event.ended),
             (AVPlayerItem.failedToPlayToEndTimeNotification, .brokeOff),
+            (AVPlayerItem.timeJumpedNotification, .moved),
         ].map { name, event in
             center.addObserver(forName: name, object: playerItem, queue: nil) { _ in continuation.yield(event) }
         }
         defer {
             status.invalidate()
+            paused.invalidate()
             tokens.forEach(center.removeObserver)
         }
         for await event in events {
             switch event {
             case .status(.readyToPlay):
                 guard state == .loading else { continue }
+                if let start, start > 0 {
+                    await player.seek(to: CMTime(seconds: start, preferredTimescale: 600))
+                }
+                guard !Task.isCancelled else { return false }
                 state = .playing
+                hasStarted = true
+                report(.started)
                 player.play()
+            case .moved:
+                if hasStarted { report(.progress) }
             case .status(.failed), .brokeOff:
                 let code = (playerItem.error as NSError?).map { "\($0.domain) \($0.code)" } ?? "unknown"
                 Self.log.error("Player failed: \(code, privacy: .public)")
+                if canReconnect { return true }
                 state = .failed("Something went wrong while playing this movie.")
-                return
+                return false
             case .ended:
                 state = .finished
-                return
+                return false
             case .status:
                 continue
             }
         }
+        return false
+    }
+
+    /// Also keeps the server from ending the job while the movie is paused.
+    private func reportRegularly() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: reportInterval)
+            if !Task.isCancelled, hasStarted { report(.progress) }
+        }
+    }
+
+    private func notePosition() {
+        guard hasStarted, player.currentItem?.status == .readyToPlay else { return }
+        let seconds = player.currentTime().seconds
+        if seconds.isFinite { position = seconds }
+    }
+
+    /// Failures are ignored. The next report catches the server up, and the movie keeps playing.
+    private func report(_ event: PlaybackReport.Event) {
+        guard let source else { return }
+        notePosition()
+        let report = PlaybackReport(event: event, seconds: position, isPaused: player.timeControlStatus == .paused)
+        lastReport = Task { [service, lastReport] in
+            await lastReport?.value
+            try? await service.report(report, for: source)
+        }
+    }
+
+    /// Sends the final position, or only ends the server's job if nothing ever played.
+    private func finishSession() async {
+        guard let source else { return }
+        if hasStarted { report(.stopped) }
+        self.source = nil
+        hasStarted = false
+        await lastReport?.value
+        try? await service.endJob(for: source)
     }
 
     private static func prepareAudio() {

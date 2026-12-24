@@ -20,7 +20,10 @@ struct RemoteLibraryTests {
 
         let home = try await service.home()
         #expect(home.continueWatching == [
-            MediaItem(id: "1", title: "Night Ferry", year: 2019, runtimeMinutes: 100, overview: "A crossing.", progress: 0.25),
+            MediaItem(
+                id: "1", title: "Night Ferry", year: 2019, runtimeMinutes: 100, overview: "A crossing.",
+                progress: 0.25, resumeSeconds: 1500
+            ),
         ])
         #expect(home.recentlyAdded.map(\.title) == ["Harbor Lights"])
     }

@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Synchronization
 import Testing
 @testable import JellyTV
 
@@ -91,13 +92,68 @@ struct PlaybackTests {
         let item = FakeJellyfinService.library[0]
         let model = PlayerModel(item: item, service: FakeJellyfinService(mode: .library))
         let task = Task { await model.run() }
-        defer { task.cancel(); model.stop() }
+        defer { task.cancel() }
         // The time isn't a number until a movie is loaded.
         for _ in 0..<200 where !(model.player.currentTime().seconds >= 0.5) {
             try await Task.sleep(for: .milliseconds(100))
         }
         #expect(model.state == .playing)
         #expect(model.player.currentTime().seconds >= 0.5)
+        await model.stop()
+    }
+
+    @Test func stopReportCarriesThePosition() async throws {
+        StubServer.set(.json(""), for: host, path: "/Sessions/Playing/Stopped")
+        let source = PlaybackSource(
+            itemID: "movie", sourceID: "m1", sessionID: "s1", url: URL(string: "http://\(host)")!, method: .repackaged
+        )
+        try await service.report(PlaybackReport(event: .stopped, seconds: 12.5, isPaused: false), for: source)
+        let body = try #require(StubServer.body(for: host, path: "/Sessions/Playing/Stopped"))
+        let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(json["PositionTicks"] as? Int == 125_000_000)
+        #expect(json["PlaySessionId"] as? String == "s1")
+    }
+
+    @Test @MainActor func resumesAndReportsInOrder() async throws {
+        let service = RecordingService()
+        let model = PlayerModel(
+            item: FakeJellyfinService.library[3], startingAt: 20, service: service, reportInterval: .milliseconds(200)
+        )
+        let task = Task { await model.run() }
+        for _ in 0..<200 where !(model.player.currentTime().seconds >= 21) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        task.cancel()
+        await model.stop()
+        let reports = service.reports.withLock { $0 }
+        #expect(reports.first?.event == .started)
+        #expect(reports.last?.event == .stopped)
+        #expect(reports.count(where: { $0.event == .progress }) >= 2)
+        // Nothing may report a position before the resume point, or it would be lost.
+        #expect(reports.allSatisfy { $0.seconds >= 19.9 })
+        #expect((reports.last?.seconds ?? 0) >= 21)
+    }
+
+    @Test @MainActor func finishingReportsTheEnd() async throws {
+        let service = RecordingService()
+        let end = Double(FakeMovie.seconds)
+        let model = PlayerModel(item: FakeJellyfinService.library[3], startingAt: end - 2, service: service)
+        await model.run()
+        #expect(model.state == .finished)
+        await model.stop()
+        #expect((service.reports.withLock { $0.last?.seconds } ?? 0) > end - 1)
+    }
+
+    @Test @MainActor func failedReportsDoNotStopTheMovie() async throws {
+        let service = RecordingService(fails: true)
+        let model = PlayerModel(item: FakeJellyfinService.library[3], service: service, reportInterval: .milliseconds(100))
+        let task = Task { await model.run() }
+        for _ in 0..<200 where !(model.player.currentTime().seconds >= 1) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(model.state == .playing)
+        task.cancel()
+        await model.stop()
     }
 
     @Test @MainActor func brokenFileShowsAMessage() async throws {
@@ -105,4 +161,31 @@ struct PlaybackTests {
         await model.run()
         #expect(model.state == .failed("Apple TV can't play this file's format."))
     }
+}
+
+/// Plays the fake movie and remembers every report.
+private final class RecordingService: JellyfinService {
+    let reports = Mutex<[PlaybackReport]>([])
+    private let fails: Bool
+
+    init(fails: Bool = false) { self.fails = fails }
+
+    func playback(for itemID: String) async throws -> PlaybackSource {
+        PlaybackSource(itemID: itemID, sourceID: itemID, sessionID: "s", url: try await FakeMovie.url(), method: .directPlay)
+    }
+
+    func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {
+        reports.withLock { $0.append(report) }
+        if fails { throw JellyfinError.offline }
+    }
+
+    func endJob(for source: PlaybackSource) async throws {}
+    func movie(_ id: String) async throws -> MediaItem { throw JellyfinError.offline }
+    func server() async throws -> ServerInfo { throw JellyfinError.offline }
+    func startQuickConnect() async throws -> QuickConnectRequest { throw JellyfinError.offline }
+    func finishQuickConnect(_ request: QuickConnectRequest) async throws -> Session? { nil }
+    func signIn(username: String, password: String) async throws -> Session { throw JellyfinError.offline }
+    func signOut() async throws {}
+    func home() async throws -> HomeContent { throw JellyfinError.offline }
+    func movies() async throws -> [MediaItem] { [] }
 }
