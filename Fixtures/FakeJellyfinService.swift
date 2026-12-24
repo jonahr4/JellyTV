@@ -7,13 +7,17 @@ struct FakeJellyfinService: JellyfinService {
         case library, empty, offline
         /// Starts signed out. The code is approved after a few seconds.
         case signIn = "signin"
+        /// Starts signed out. The code is never approved, which leaves time to use a password.
+        case waiting = "signin-waiting"
+
+        var startsSignedOut: Bool { self == .signIn || self == .waiting }
     }
 
     let mode: Mode
     /// Positions reported since launch, in seconds, so fake progress behaves like a server's.
     private static let positions = Mutex<[String: Double]>([:])
 
-    /// Set `JELLYTV_FAKE` to library, empty, offline, or signin.
+    /// Set `JELLYTV_FAKE` to library, empty, offline, signin, or signin-waiting.
     static func fromEnvironment(
         _ environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> FakeJellyfinService? {
@@ -31,6 +35,7 @@ struct FakeJellyfinService: JellyfinService {
     }
 
     func finishQuickConnect(_ request: QuickConnectRequest) async throws -> Session? {
+        if mode == .waiting { return nil }
         guard let started = Double(request.secret) else { throw JellyfinError.codeExpired }
         guard Date.now.timeIntervalSinceReferenceDate - started > 5 else { return nil }
         return Self.session
@@ -61,7 +66,7 @@ struct FakeJellyfinService: JellyfinService {
 
     func movies() async throws -> [MediaItem] {
         switch mode {
-        case .library, .signIn: Self.library.map(Self.updated)
+        case .library, .signIn, .waiting: Self.library.map(Self.updated)
         case .empty: []
         case .offline: throw JellyfinError.offline
         }
