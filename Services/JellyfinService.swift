@@ -18,7 +18,8 @@ protocol JellyfinService: Sendable {
     /// One movie with its current progress.
     func movie(_ id: String) async throws -> MediaItem
     /// `audioTrackID` picks a track from an earlier source. Nil uses Jellyfin's choice.
-    func playback(for itemID: String, audioTrackID: Int?) async throws -> PlaybackSource
+    /// `simpleAudio` asks for AAC, for movies whose Dolby stream won't start.
+    func playback(for itemID: String, audioTrackID: Int?, simpleAudio: Bool) async throws -> PlaybackSource
     /// Changes only the signed-in user's own progress.
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws
     /// Stops the server's repackaging or transcoding job.

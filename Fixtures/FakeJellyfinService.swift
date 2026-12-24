@@ -73,7 +73,7 @@ struct FakeJellyfinService: JellyfinService {
     }
 
     /// "Harbor Lights" can't be played, to show that message.
-    func playback(for itemID: String, audioTrackID: Int?) async throws -> PlaybackSource {
+    func playback(for itemID: String, audioTrackID: Int?, simpleAudio: Bool) async throws -> PlaybackSource {
         if mode == .offline { throw JellyfinError.offline }
         if itemID == "Harbor Lights" { throw JellyfinError.cannotPlay }
         return PlaybackSource(

@@ -15,7 +15,7 @@ enum AppleTVProfile {
     /// High enough that Jellyfin never shrinks a 4K remux to save bandwidth.
     static let maxBitrate = 200_000_000
 
-    static var device: DeviceProfile {
+    static func device(simpleAudio: Bool = false) -> DeviceProfile {
         DeviceProfile(
             codecProfiles: [
                 CodecProfile(
@@ -53,7 +53,7 @@ enum AppleTVProfile {
             transcodingProfiles: [
                 TranscodingProfile(
                     protocol: .hls,
-                    audioCodec: hlsAudioCodecs,
+                    audioCodec: simpleAudio ? "aac" : hlsAudioCodecs,
                     // MP4 segments. Apple only accepts HEVC and Dolby Vision in HLS this way.
                     container: "mp4",
                     context: .streaming,

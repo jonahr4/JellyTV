@@ -11,6 +11,9 @@
 - **MKV plays through HLS.** Jellyfin repackages the file and copies the video as it is. Audio the Apple TV can't use, such as DTS, becomes another track or Dolby Digital Plus 5.1.
 - **Progress goes to Jellyfin every 10 seconds,** and on start, pause, seek, and stop. Every report has a position, because Jellyfin marks a movie watched when a stop doesn't. Jellyfin decides when a movie counts as watched.
 - **Audio menu.** Jellyfin puts one audio track in a prepared stream, so the player gets an extra menu that asks for another and keeps the position. Directly played files use the player's own menu.
+- **Dolby first, then AAC.** With some files, Jellyfin's first piece of video is empty when the audio is AC3 or EAC3, and the player gives up. If a prepared stream fails before it starts, the app asks once more with AAC. That keeps 5.1 but loses Atmos. The cause on the server is not confirmed.
+- **Text subtitles are requested as separate tracks.** The app asks for none to start with, and Jellyfin 12.1 then leaves them all out of the stream unless the address says `SubtitleMethod=Hls`.
+- **HDR can't be judged in the simulator.** Its player skips the HDR version and picks the one Jellyfin re-encodes to SDR.
 - **Subtitle files next to a movie** make the app ask for a prepared stream, because the player can't see them otherwise. The video is still copied.
 - **Picture subtitles are not offered.** They would have to be drawn onto the video, which means re-encoding it. That is slow for 4K, and HDR colors would be wrong because tone mapping is off.
 - **HEVC must be tagged hvc1 or dvh1.** Apple's player refuses other tags. Jellyfin 12.1 fixes the tag without re-encoding.

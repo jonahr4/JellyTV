@@ -25,6 +25,7 @@ final class PlayerModel {
     private var start: Double?
     private var source: PlaybackSource?
     private var chosenAudio: Int?
+    private var simpleAudio = false
     @ObservationIgnored private var send: ((Event) -> Void)?
     private var hasStarted = false
     /// The last good position. The player forgets it after a failure.
@@ -78,12 +79,12 @@ final class PlayerModel {
     }
 
     private enum Outcome {
-        case done, reconnect, switchAudio
+        case done, reconnect, switchAudio, simplifyAudio
     }
 
     private func playOnce() async -> Outcome {
         do {
-            let source = try await service.playback(for: item.id, audioTrackID: chosenAudio)
+            let source = try await service.playback(for: item.id, audioTrackID: chosenAudio, simpleAudio: simpleAudio)
             self.source = source
             audioTracks = source.audioTracks
             audioTrackID = source.audioTrackID
@@ -159,6 +160,11 @@ final class PlayerModel {
                 let code = (playerItem.error as NSError?).map { "\($0.domain) \($0.code)" } ?? "unknown"
                 Self.log.error("Player failed: \(code, privacy: .public)")
                 if canReconnect { return .reconnect }
+                // Jellyfin can send an empty first piece when it copies Dolby audio. AAC avoids that.
+                if !hasStarted, !simpleAudio, source?.method != .directPlay {
+                    simpleAudio = true
+                    return .simplifyAudio
+                }
                 state = .failed("Something went wrong while playing this movie.")
                 return .done
             case .ended:
