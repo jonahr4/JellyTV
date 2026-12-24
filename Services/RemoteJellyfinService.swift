@@ -2,13 +2,13 @@ import Foundation
 import Get
 import JellyfinAPI
 
-/// Talks to a real server. SDK types stay inside this file.
+/// Talks to a real server. SDK types stay inside this folder.
 struct RemoteJellyfinService: JellyfinService {
     static let oldestSupportedVersion = "12.1"
 
-    private let client: JellyfinClient
-    private let url: URL
-    private let userID: String?
+    let client: JellyfinClient
+    let url: URL
+    let userID: String?
     private let onSessionEnded: @Sendable () -> Void
 
     /// `onSessionEnded` runs when the server stops accepting the token.
@@ -107,7 +107,7 @@ struct RemoteJellyfinService: JellyfinService {
     }
 
     /// `errors` gives a status code a meaning specific to this request.
-    private func send<T: Decodable & Sendable>(
+    func send<T: Decodable & Sendable>(
         _ request: Request<T>, errors: [Int: JellyfinError] = [:]
     ) async throws -> T {
         try await perform(errors: errors) { try await client.send(request).value }

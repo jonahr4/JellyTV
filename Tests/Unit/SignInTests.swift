@@ -117,4 +117,5 @@ private final class ScriptedService: JellyfinService {
     func signOut() async throws { throw JellyfinError.offline }
     func home() async throws -> HomeContent { throw JellyfinError.offline }
     func movies() async throws -> [MediaItem] { throw JellyfinError.offline }
+    func playback(for itemID: String) async throws -> PlaybackSource { throw JellyfinError.offline }
 }

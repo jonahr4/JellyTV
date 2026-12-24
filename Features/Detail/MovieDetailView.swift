@@ -2,7 +2,8 @@ import SwiftUI
 
 struct MovieDetailView: View {
     let item: MediaItem
-    @State private var showsPlaybackNotice = false
+    let service: any JellyfinService
+    @State private var isPlaying = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 80) {
@@ -16,13 +17,13 @@ struct MovieDetailView: View {
                     .foregroundStyle(.secondary)
                 Text(item.overview).font(.body)
                 Button(item.progress == nil ? "Play" : "Resume", systemImage: "play.fill") {
-                    showsPlaybackNotice = true
+                    isPlaying = true
                 }
                 .padding(.top, 24)
             }
             .frame(maxWidth: 900, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .alert("Playback isn't available yet", isPresented: $showsPlaybackNotice) {}
+        .fullScreenCover(isPresented: $isPlaying) { PlayerView(item: item, service: service) }
     }
 }

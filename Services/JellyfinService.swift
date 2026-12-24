@@ -15,6 +15,7 @@ protocol JellyfinService: Sendable {
 
     func home() async throws -> HomeContent
     func movies() async throws -> [MediaItem]
+    func playback(for itemID: String) async throws -> PlaybackSource
 }
 
 struct ServerInfo: Equatable, Sendable {
@@ -37,4 +38,6 @@ enum JellyfinError: Error, Equatable {
     case quickConnectOff
     case codeExpired
     case wrongPassword
+    /// The server has no way to make this file playable.
+    case cannotPlay
 }

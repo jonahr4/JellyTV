@@ -5,7 +5,7 @@ Copies the screenshots the UI tests captured. Fails if any expected one is missi
 """
 import json, pathlib, shutil, subprocess, sys, tempfile
 
-EXPECTED = {"home", "home-focused", "movie-detail", "empty", "offline", "signin-address", "signin-code", "signin-password", "settings"}
+EXPECTED = {"home", "home-focused", "movie-detail", "empty", "offline", "signin-address", "signin-code", "signin-password", "settings", "player", "player-error"}
 
 bundle, out = sys.argv[1], pathlib.Path(sys.argv[2])
 shutil.rmtree(out, ignore_errors=True)
