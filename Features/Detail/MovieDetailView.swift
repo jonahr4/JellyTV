@@ -11,7 +11,7 @@ struct MovieDetailView: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text(item.title).font(.title2).bold()
                     .accessibilityIdentifier("detail.title")
-                Text("\(String(item.year))  ·  \(item.runtimeText)")
+                Text(item.detailText)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Text(item.overview).font(.body)

@@ -70,7 +70,7 @@ struct RemoteJellyfinServiceTests {
         StubServer.set(.status(401), for: host, path: "/Sessions/Logout")
         await confirmation { ended in
             let service = RemoteJellyfinService(
-                url: URL(string: "http://\(host)")!, deviceID: "test", accessToken: "old", session: .stubbed
+                url: URL(string: "http://\(host)")!, deviceID: "test", user: Session(server: URL(string: "http://\(host)")!, userID: "u", accessToken: "old"), session: .stubbed
             ) { ended() }
             await #expect(throws: JellyfinError.notSignedIn) { try await service.signOut() }
         }

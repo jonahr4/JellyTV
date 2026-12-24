@@ -8,22 +8,24 @@ struct RemoteJellyfinService: JellyfinService {
 
     private let client: JellyfinClient
     private let url: URL
+    private let userID: String?
     private let onSessionEnded: @Sendable () -> Void
 
     /// `onSessionEnded` runs when the server stops accepting the token.
     init(
         url: URL,
         deviceID: String,
-        accessToken: String? = nil,
+        user: Session? = nil,
         session: URLSessionConfiguration = .server,
         onSessionEnded: @escaping @Sendable () -> Void = {}
     ) {
         self.url = url
+        userID = user?.userID
         self.onSessionEnded = onSessionEnded
         client = JellyfinClient(
             configuration: .init(
                 url: url,
-                accessToken: accessToken,
+                accessToken: user?.accessToken,
                 client: "JellyTV",
                 deviceName: "Apple TV",
                 deviceID: deviceID,
@@ -74,11 +76,29 @@ struct RemoteJellyfinService: JellyfinService {
     }
 
     func home() async throws -> HomeContent {
-        throw JellyfinError.notSignedIn
+        async let resume = send(Paths.getResumeItems(parameters: .init(
+            userID: userID, limit: 20, fields: [.overview], mediaTypes: [.video], includeItemTypes: [.movie]
+        )))
+        async let latest = send(Paths.getLatestMedia(parameters: .init(
+            userID: userID, fields: [.overview], includeItemTypes: [.movie], limit: 20
+        )))
+        return try await HomeContent(
+            continueWatching: (resume.items ?? []).compactMap(MediaItem.init),
+            recentlyAdded: latest.compactMap(MediaItem.init)
+        )
     }
 
     func movies() async throws -> [MediaItem] {
-        throw JellyfinError.notSignedIn
+        var query = Paths.GetItemsParameters()
+        query.userID = userID
+        query.isRecursive = true
+        query.includeItemTypes = [.movie]
+        query.sortBy = [.sortName]
+        query.sortOrder = [.ascending]
+        query.fields = [.overview]
+        // Lists each movie, even when the server groups them into collections.
+        query.isCollapseBoxSetItems = false
+        return try await (send(Paths.getItems(parameters: query)).items ?? []).compactMap(MediaItem.init)
     }
 
     private func session(from result: AuthenticationResult) throws -> Session {

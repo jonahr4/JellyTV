@@ -65,7 +65,7 @@ extension AppModel {
             let deviceID = (try? store.deviceID()) ?? UUID().uuidString
             return AppModel(store: store) { server, session, onSessionEnded in
                 RemoteJellyfinService(
-                    url: server, deviceID: deviceID, accessToken: session?.accessToken, onSessionEnded: onSessionEnded
+                    url: server, deviceID: deviceID, user: session, onSessionEnded: onSessionEnded
                 )
             }
         }
