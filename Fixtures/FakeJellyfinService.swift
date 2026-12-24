@@ -1,0 +1,54 @@
+import Foundation
+
+/// Stands in for a server in tests, screenshots, and simulator runs.
+struct FakeJellyfinService: JellyfinService {
+    enum Mode: String {
+        case library, empty, offline
+    }
+
+    let mode: Mode
+
+    /// Set `JELLYTV_FAKE` to library, empty, or offline.
+    static func fromEnvironment(
+        _ environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> FakeJellyfinService? {
+        environment["JELLYTV_FAKE"].flatMap(Mode.init).map(FakeJellyfinService.init)
+    }
+
+    func home() async throws -> HomeContent {
+        let movies = try await movies()
+        return HomeContent(
+            continueWatching: movies.filter { $0.progress != nil },
+            recentlyAdded: movies.filter { $0.progress == nil }
+        )
+    }
+
+    func movies() async throws -> [MediaItem] {
+        switch mode {
+        case .library: Self.library
+        case .empty: []
+        case .offline: throw JellyfinError.offline
+        }
+    }
+
+    static let library: [MediaItem] = [
+        item("The Salt Road", 2024, 128, "A retired surveyor walks an abandoned trade route to find the town missing from every map she drew.", 0.42),
+        item("Night Ferry", 2019, 97, "Eleven strangers share the last crossing of the season. Only ten bought a ticket.", 0.71),
+        item("Paper Lanterns", 2022, 113, "Two sisters reopen their father's workshop for one final festival.", 0.18),
+        item("Harbor Lights", 1987, 104, "A lighthouse keeper starts receiving replies to signals he never sent."),
+        item("Low Winter Sun", 2025, 141, "A small-town detective has until the thaw to solve a case nobody else believes is one."),
+        item("The Long Orchard", 2016, 119, "Three generations fight over a single harvest."),
+        item("Copper Sky", 2023, 132, "A pilot grounded by weather hears a distress call from a plane that landed years ago."),
+        item("A Quiet Tuesday", 2020, 89, "Nothing happens in Millbrook until the clock on the town hall runs backward."),
+        item("North of Here", 2021, 107, "A mail carrier takes the wrong road and decides to keep going."),
+        item("The Understudy", 1996, 101, "She knows every line of the play, including the ones that were cut."),
+        item("Glass River", 2026, 124, "An engineer returns to the valley her dam was built to flood."),
+        item("Last Call at Maro's", 2018, 94, "A neighborhood bar closes for good, one story at a time."),
+    ]
+
+    private static func item(
+        _ title: String, _ year: Int, _ runtime: Int, _ overview: String, _ progress: Double? = nil
+    ) -> MediaItem {
+        MediaItem(id: title, title: title, year: year, runtimeMinutes: runtime, overview: overview, progress: progress)
+    }
+}

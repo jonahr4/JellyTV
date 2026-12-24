@@ -1,0 +1,41 @@
+name: JellyTV
+options:
+  bundleIdPrefix: com.jonahrothman
+  deploymentTarget:
+    tvOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  JellyTV:
+    type: application
+    platform: tvOS
+    sources: [App, Features, Services, DesignSystem, Fixtures]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jonahrothman.jellytv
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
+  JellyTVUnitTests:
+    type: bundle.unit-test
+    platform: tvOS
+    sources: [Tests/Unit]
+    dependencies: [{target: JellyTV}]
+  JellyTVUITests:
+    type: bundle.ui-testing
+    platform: tvOS
+    sources: [Tests/UI]
+    dependencies: [{target: JellyTV}]
+schemes:
+  JellyTV:
+    build:
+      targets: {JellyTV: all, JellyTVUnitTests: [test], JellyTVUITests: [test]}
+    run:
+      environmentVariables:
+        JELLYTV_FAKE: library
+    test:
+      targets: [JellyTVUnitTests, JellyTVUITests]

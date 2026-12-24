@@ -1,0 +1,13 @@
+.DS_Store
+/JellyTV.xcodeproj/
+/build/
+xcuserdata/
+*.xcresult
+*.p8
+*.p12
+*.mobileprovision
+.env*
+# This repo is public. Movie titles, server details, and other people's artwork stay local.
+/docs/private/
+/design/references/*
+!/design/references/README.md

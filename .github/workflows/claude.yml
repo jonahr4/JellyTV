@@ -1,0 +1,49 @@
+name: Claude
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+concurrency:
+  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+
+jobs:
+  claude:
+    # Only Jonah can start a job, and only by mentioning @claude.
+    if: >-
+      github.actor == 'jonahr4' && (
+        contains(github.event.comment.body, '@claude') ||
+        contains(github.event.review.body, '@claude') ||
+        (github.event_name == 'issues' && contains(github.event.issue.body, '@claude'))
+      )
+    # Free for public repos. Never use a self-hosted runner here.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - run: make setup
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Strangers can comment on a public repo. Claude only sees comments from Jonah.
+          include_comments_by_actor: jonahr4
+          claude_args: |
+            --max-turns 60
+            --allowedTools "Bash(make:*)"
+            --append-system-prompt "Run make verify and look at the screenshots before you finish. Never merge."
