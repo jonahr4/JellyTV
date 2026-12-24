@@ -15,6 +15,11 @@ struct FakeJellyfinService: JellyfinService {
         environment["JELLYTV_FAKE"].flatMap(Mode.init).map(FakeJellyfinService.init)
     }
 
+    func server() async throws -> ServerInfo {
+        if mode == .offline { throw JellyfinError.offline }
+        return ServerInfo(name: "Living Room", version: "12.1.0")
+    }
+
     func home() async throws -> HomeContent {
         let movies = try await movies()
         return HomeContent(

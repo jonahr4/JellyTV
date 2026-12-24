@@ -3,7 +3,8 @@
 ## 2026-12-24
 - **SwiftUI, tvOS 26 minimum.** Jonah believes he has the newest Apple TV. Confirm in Settings > General > About.
 - **XcodeGen.** `project.yml` is the source of truth and the Xcode project is not committed.
-- **No SDK dependency yet.** `jellyfin-sdk-swift` 3.3.0 matches the server version. It gets added with the first real server work in Phase 1.
+- **Jellyfin SDK.** `jellyfin-sdk-swift` is pinned to 3.3.0, which was generated for Jellyfin 12.1. It is MPL-2.0 and used unmodified. `Get`, which it already uses, is listed too so the app can read its status code errors. Packages they bring in are not pinned, because the lock file lives in the generated project.
+- **Jellyfin 12.1 is the oldest supported server.** Newer versions are allowed so a server update doesn't lock the app out.
 - **Fake artwork is drawn in code.** This avoids licensing questions and downloads.
 - **Dedicated simulator named "JellyTV Test".** Keeps this project from disturbing other simulators.
 - **Public repo, hosted runners.** GitHub's standard `xcode-27` runner is free for public repos and has the same Xcode and tvOS versions as the MacBook. This replaces the plan to build on the Mac mini, which would be unsafe for a public repo.
