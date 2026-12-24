@@ -1,13 +1,13 @@
 import SwiftUI
 
 struct QuickConnectView: View {
-    let serverName: String
+    let server: SignInView.FoundServer
     let onSignedIn: (Session) -> Void
     @State private var model: QuickConnectModel
     @State private var attempt = 0
 
-    init(serverName: String, service: any JellyfinService, onSignedIn: @escaping (Session) -> Void) {
-        self.serverName = serverName
+    init(server: SignInView.FoundServer, service: any JellyfinService, onSignedIn: @escaping (Session) -> Void) {
+        self.server = server
         self.onSignedIn = onSignedIn
         _model = State(initialValue: QuickConnectModel(service: service))
     }
@@ -19,7 +19,7 @@ struct QuickConnectView: View {
                 ProgressView()
             case .waiting(let code):
                 VStack(spacing: 48) {
-                    Text("Sign In to \(serverName)").font(.title2).bold()
+                    Text("Sign In to \(server.name)").font(.title2).bold()
                     Text(code)
                         .font(.system(size: 160, weight: .semibold))
                         .monospacedDigit()
@@ -31,6 +31,7 @@ struct QuickConnectView: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .frame(width: 900)
+                    passwordLink
                 }
             case .failed(let error):
                 failure(error)
@@ -51,7 +52,12 @@ struct QuickConnectView: View {
             Text(text.detail)
         } actions: {
             Button(text.action) { attempt += 1 }
+            passwordLink
         }
+    }
+
+    private var passwordLink: some View {
+        NavigationLink("Use a Password", value: SignInView.PasswordRoute(server: server))
     }
 
     private static func text(for error: JellyfinError) -> (title: String, image: String, detail: String, action: String) {
@@ -59,7 +65,7 @@ struct QuickConnectView: View {
         case .codeExpired:
             ("Code Expired", "clock", "Get a new one to keep going.", "Get New Code")
         case .quickConnectOff:
-            ("Quick Connect Is Off", "lock", "Turn it on in your Jellyfin server's settings.", "Try Again")
+            ("Quick Connect Is Off", "lock", "Use a password, or turn it on in your Jellyfin server's settings.", "Try Again")
         default:
             ("Can't Reach Your Server", "wifi.exclamationmark", "Check that the server is running.", "Try Again")
         }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     let service: any JellyfinService
+    let signOut: () async -> Void
 
     var body: some View {
         TabView {
@@ -13,6 +14,9 @@ struct RootView: View {
             }
             Tab("Search", systemImage: "magnifyingglass", role: .search) {
                 NavigationStack { SearchView(service: service) }
+            }
+            Tab("Settings", systemImage: "gearshape") {
+                SettingsView(service: service, signOut: signOut)
             }
         }
     }

@@ -35,6 +35,14 @@ final class AppModel {
         open(session)
     }
 
+    /// Clears this Apple TV even when the server can't be told.
+    func signOut() async {
+        guard case .signedIn(let service) = phase else { return }
+        try? await service.signOut()
+        try? store.deleteSession()
+        phase = .signedOut
+    }
+
     private func open(_ session: Session) {
         lastServer = session.server
         phase = .signedIn(connect(session.server, session) { [weak self] in

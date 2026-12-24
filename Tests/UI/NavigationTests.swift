@@ -48,19 +48,41 @@ final class NavigationTests: XCTestCase {
         capture("empty", app)
     }
 
-    func testSignInSurvivesRelaunch() {
-        var app = launch("signin", reset: true)
-        let address = app.textFields["signin.address"]
-        XCTAssertTrue(address.waitForExistence(timeout: 20))
-        capture("signin-address", app)
+    func testPasswordSignInAndSignOut() {
+        let app = launch("signin", reset: true)
+        openCodeScreen(app)
         let remote = XCUIRemote.shared
         remote.press(.select)
+        XCTAssertTrue(app.textFields["signin.username"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        capture("signin-password", app)
+        remote.press(.select)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-        app.typeText("media.test")
-        closeKeyboard(app)
+        app.typeText("sam")
+        // The username keyboard's button says next, and opens the password keyboard.
+        pressKeyboardButton()
+        Thread.sleep(forTimeInterval: 2)
+        app.typeText("fake")
+        pressKeyboardButton()
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+
+        remote.press(.up)
+        for _ in 0..<4 { remote.press(.right) }
+        XCTAssertTrue(app.buttons["Sign Out"].waitForExistence(timeout: 10))
+        capture("settings", app)
         remote.press(.down)
         remote.press(.select)
-        XCTAssertTrue(app.staticTexts["signin.code"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 10))
+        // The alert starts on Cancel. Give it a moment to take focus.
+        Thread.sleep(forTimeInterval: 1)
+        remote.press(.right)
+        remote.press(.select)
+        XCTAssertTrue(app.textFields["signin.address"].waitForExistence(timeout: 10))
+    }
+
+    func testSignInSurvivesRelaunch() {
+        var app = launch("signin", reset: true)
+        openCodeScreen(app)
         capture("signin-code", app)
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 30))
 
@@ -69,13 +91,20 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
     }
 
-    /// Moves past the letters, numbers, and case rows to the keyboard's done button.
-    private func closeKeyboard(_ app: XCUIApplication) {
+    private func openCodeScreen(_ app: XCUIApplication) {
+        XCTAssertTrue(app.textFields["signin.address"].waitForExistence(timeout: 20))
+        capture("signin-address", app)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("media.test")
+        pressKeyboardButton()
+        XCTAssertTrue(app.staticTexts["signin.code"].waitForExistence(timeout: 10))
+    }
+
+    /// Moves past the letters, numbers, and case rows to the button at the bottom.
+    private func pressKeyboardButton() {
         for _ in 0..<4 { XCUIRemote.shared.press(.down) }
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
-        // Lets focus return to the field.
-        Thread.sleep(forTimeInterval: 1)
     }
 
     /// `scripts/export-screenshots.py` collects these by name.

@@ -30,8 +30,23 @@ struct FakeJellyfinService: JellyfinService {
     func finishQuickConnect(_ request: QuickConnectRequest) async throws -> Session? {
         guard let started = Double(request.secret) else { throw JellyfinError.codeExpired }
         guard Date.now.timeIntervalSinceReferenceDate - started > 5 else { return nil }
-        return Session(server: URL(string: "http://media.test")!, userID: "fake", accessToken: "fake")
+        return Self.session
     }
+
+    /// Any password works except "wrong".
+    func signIn(username: String, password: String) async throws -> Session {
+        if mode == .offline { throw JellyfinError.offline }
+        if password == "wrong" { throw JellyfinError.wrongPassword }
+        return Self.session
+    }
+
+    func signOut() async throws {
+        if mode == .offline { throw JellyfinError.offline }
+    }
+
+    private static let session = Session(
+        server: URL(string: "http://media.test")!, userID: "fake", accessToken: "fake"
+    )
 
     func home() async throws -> HomeContent {
         let movies = try await movies()

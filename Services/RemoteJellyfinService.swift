@@ -60,6 +60,19 @@ struct RemoteJellyfinService: JellyfinService {
         )
     }
 
+    func signIn(username: String, password: String) async throws -> Session {
+        try session(
+            from: await send(
+                Paths.authenticateUserByName(.init(pw: password, username: username)), errors: [401: .wrongPassword]
+            )
+        )
+    }
+
+    /// The SDK's own sign-out needs an administrator, so this uses the regular one.
+    func signOut() async throws {
+        try await perform { _ = try await client.send(Paths.reportSessionEnded) }
+    }
+
     func home() async throws -> HomeContent {
         throw JellyfinError.notSignedIn
     }
@@ -77,8 +90,12 @@ struct RemoteJellyfinService: JellyfinService {
     private func send<T: Decodable & Sendable>(
         _ request: Request<T>, errors: [Int: JellyfinError] = [:]
     ) async throws -> T {
+        try await perform(errors: errors) { try await client.send(request).value }
+    }
+
+    private func perform<T>(errors: [Int: JellyfinError] = [:], _ work: () async throws -> T) async throws -> T {
         do {
-            return try await client.send(request).value
+            return try await work()
         } catch APIError.unacceptableStatusCode(let status) where errors[status] != nil {
             throw errors[status]!
         } catch APIError.unacceptableStatusCode(401) where client.accessToken != nil {

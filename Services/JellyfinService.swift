@@ -9,6 +9,10 @@ protocol JellyfinService: Sendable {
     /// Nil until the code is approved.
     func finishQuickConnect(_ request: QuickConnectRequest) async throws -> Session?
 
+    func signIn(username: String, password: String) async throws -> Session
+    /// Ends the session on the server.
+    func signOut() async throws
+
     func home() async throws -> HomeContent
     func movies() async throws -> [MediaItem]
 }
@@ -32,4 +36,5 @@ enum JellyfinError: Error, Equatable {
     case notSignedIn
     case quickConnectOff
     case codeExpired
+    case wrongPassword
 }
