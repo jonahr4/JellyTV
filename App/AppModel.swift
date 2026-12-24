@@ -70,9 +70,9 @@ extension AppModel {
             }
         }
         let store = SessionStore(service: "com.jonahrothman.jellytv.fake")
-        if environment["JELLYTV_FAKE_RESET"] != nil || fake.mode != .signIn { try? store.deleteSession() }
+        if environment["JELLYTV_FAKE_RESET"] != nil || !fake.mode.startsSignedOut { try? store.deleteSession() }
         let model = AppModel(store: store) { _, _, _ in fake }
-        if fake.mode != .signIn { model.phase = .signedIn(fake) }
+        if !fake.mode.startsSignedOut { model.phase = .signedIn(fake) }
         return model
     }
 }
