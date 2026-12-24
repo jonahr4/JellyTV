@@ -11,10 +11,12 @@ final class PlayerModel {
     }
 
     private enum Event: Sendable {
-        case status(AVPlayerItem.Status), moved, ended, brokeOff
+        case status(AVPlayerItem.Status), moved, ended, brokeOff, audioChosen
     }
 
     private(set) var state = State.loading
+    private(set) var audioTracks: [AudioTrack] = []
+    private(set) var audioTrackID: Int?
     let player = AVPlayer()
 
     private let item: MediaItem
@@ -22,6 +24,8 @@ final class PlayerModel {
     private let reportInterval: Duration
     private var start: Double?
     private var source: PlaybackSource?
+    private var chosenAudio: Int?
+    @ObservationIgnored private var send: ((Event) -> Void)?
     private var hasStarted = false
     /// The last good position. The player forgets it after a failure.
     private var position: Double
@@ -46,13 +50,23 @@ final class PlayerModel {
         reconnects = 0
         while !Task.isCancelled {
             state = .loading
-            guard await playOnce() else { return }
-            // The connection dropped mid-movie. Pick up from the same place.
-            reconnects += 1
+            let outcome = await playOnce()
+            guard outcome != .done else { return }
+            // Pick up from the same place.
             start = position
             await finishSession()
-            try? await Task.sleep(for: .seconds(2))
+            if outcome == .reconnect {
+                reconnects += 1
+                try? await Task.sleep(for: .seconds(2))
+            }
         }
+    }
+
+    /// The server sends one audio track at a time, so switching asks for a new stream.
+    func chooseAudio(_ id: Int) {
+        guard id != audioTrackID, state == .playing else { return }
+        chosenAudio = id
+        send?(.audioChosen)
     }
 
     /// Call when the player closes. Returns once the server has the final position.
@@ -63,16 +77,21 @@ final class PlayerModel {
         player.replaceCurrentItem(with: nil)
     }
 
-    /// Returns true when it's worth trying again.
-    private func playOnce() async -> Bool {
+    private enum Outcome {
+        case done, reconnect, switchAudio
+    }
+
+    private func playOnce() async -> Outcome {
         do {
-            let source = try await service.playback(for: item.id)
+            let source = try await service.playback(for: item.id, audioTrackID: chosenAudio)
             self.source = source
+            audioTracks = source.audioTracks
+            audioTrackID = source.audioTrackID
             hasStarted = false
             // Closed while the server was getting ready. stop() already ran, so end the job here.
             guard !Task.isCancelled else {
                 await finishSession()
-                return false
+                return .done
             }
             // No title or address, so logs are safe to share.
             Self.log.notice("\(source.method.rawValue, privacy: .public) \(source.reasons.joined(separator: ", "), privacy: .public)")
@@ -86,13 +105,13 @@ final class PlayerModel {
         } catch JellyfinError.cannotPlay {
             state = .failed("Apple TV can't play this file's format.")
         } catch JellyfinError.offline where canReconnect {
-            return true
+            return .reconnect
         } catch is CancellationError {
-            return false
+            return .done
         } catch {
             state = .failed("Check that the server is running, then try again.")
         }
-        return false
+        return .done
     }
 
     /// Only after something has played. A file that never opened won't get better.
@@ -101,8 +120,9 @@ final class PlayerModel {
         return hasPlayed && reconnects < 3
     }
 
-    private func follow(_ playerItem: AVPlayerItem) async -> Bool {
+    private func follow(_ playerItem: AVPlayerItem) async -> Outcome {
         let (events, continuation) = AsyncStream.makeStream(of: Event.self)
+        send = { continuation.yield($0) }
         let status = playerItem.observe(\.status, options: [.initial, .new]) { item, _ in
             continuation.yield(.status(item.status))
         }
@@ -116,6 +136,7 @@ final class PlayerModel {
             center.addObserver(forName: name, object: playerItem, queue: nil) { _ in continuation.yield(event) }
         }
         defer {
+            send = nil
             status.invalidate()
             paused.invalidate()
             tokens.forEach(center.removeObserver)
@@ -127,7 +148,7 @@ final class PlayerModel {
                 if let start, start > 0 {
                     await player.seek(to: CMTime(seconds: start, preferredTimescale: 600))
                 }
-                guard !Task.isCancelled else { return false }
+                guard !Task.isCancelled else { return .done }
                 state = .playing
                 hasStarted = true
                 report(.started)
@@ -137,17 +158,21 @@ final class PlayerModel {
             case .status(.failed), .brokeOff:
                 let code = (playerItem.error as NSError?).map { "\($0.domain) \($0.code)" } ?? "unknown"
                 Self.log.error("Player failed: \(code, privacy: .public)")
-                if canReconnect { return true }
+                if canReconnect { return .reconnect }
                 state = .failed("Something went wrong while playing this movie.")
-                return false
+                return .done
             case .ended:
                 state = .finished
-                return false
+                return .done
+            case .audioChosen:
+                notePosition()
+                player.pause()
+                return .switchAudio
             case .status:
                 continue
             }
         }
-        return false
+        return .done
     }
 
     /// Also keeps the server from ending the job while the movie is paused.

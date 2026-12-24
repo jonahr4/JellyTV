@@ -3,10 +3,29 @@ import Get
 import JellyfinAPI
 
 extension RemoteJellyfinService {
-    func playback(for itemID: String) async throws -> PlaybackSource {
+    func playback(for itemID: String, audioTrackID: Int?) async throws -> PlaybackSource {
+        let response = try await playbackInfo(for: itemID, audioTrackID: audioTrackID, allowsDirectPlay: audioTrackID == nil)
+        if let media = response.mediaSources?.first(where: { $0.isSupportsDirectPlay == true }), let id = media.id {
+            guard Self.hasSeparateSubtitles(media) else {
+                return PlaybackSource(
+                    itemID: itemID, sourceID: id, sessionID: response.playSessionID,
+                    url: directURL(itemID: itemID, media: media, sessionID: response.playSessionID), method: .directPlay
+                )
+            }
+            // The player can't see subtitle files next to the movie. A repackaged stream includes them.
+            let repackaged = try await playbackInfo(for: itemID, audioTrackID: nil, allowsDirectPlay: false)
+            return try stream(from: repackaged, itemID: itemID)
+        }
+        return try stream(from: response, itemID: itemID)
+    }
+
+    private func playbackInfo(
+        for itemID: String, audioTrackID: Int?, allowsDirectPlay: Bool
+    ) async throws -> PlaybackInfoResponse {
         let response = try await send(Paths.getPostedPlaybackInfo(itemID: itemID, PlaybackInfoDto(
+            audioStreamIndex: audioTrackID,
             deviceProfile: AppleTVProfile.device,
-            enableDirectPlay: true,
+            enableDirectPlay: allowsDirectPlay,
             enableDirectStream: true,
             enableTranscoding: true,
             maxStreamingBitrate: AppleTVProfile.maxBitrate,
@@ -14,24 +33,31 @@ extension RemoteJellyfinService {
             subtitleStreamIndex: -1,
             userID: userID
         )))
-        guard response.errorCode == nil,
-              let media = response.mediaSources?.first(where: { $0.isSupportsDirectPlay == true })
-              ?? response.mediaSources?.first(where: { $0.transcodingURL != nil }),
-              let sourceID = media.id
-        else { throw JellyfinError.cannotPlay }
+        guard response.errorCode == nil else { throw JellyfinError.cannotPlay }
+        return response
+    }
 
-        if media.isSupportsDirectPlay == true {
-            return PlaybackSource(
-                itemID: itemID, sourceID: sourceID, sessionID: response.playSessionID,
-                url: directURL(itemID: itemID, media: media, sessionID: response.playSessionID), method: .directPlay
-            )
-        }
-        guard let path = media.transcodingURL, let url = client.url(path: path) else { throw JellyfinError.cannotPlay }
+    /// A stream the server prepares, by repackaging or transcoding.
+    private func stream(from response: PlaybackInfoResponse, itemID: String) throws -> PlaybackSource {
+        guard let media = response.mediaSources?.first(where: { $0.transcodingURL != nil }),
+              let sourceID = media.id, let path = media.transcodingURL, let url = client.url(path: path)
+        else { throw JellyfinError.cannotPlay }
         let reasons = Self.reasons(in: url)
+        let audio = (media.mediaStreams ?? []).filter { $0.type == .audio }
         return PlaybackSource(
             itemID: itemID, sourceID: sourceID, sessionID: response.playSessionID, url: url,
-            method: reasons.allSatisfy(Self.keepsVideo) ? .repackaged : .transcoded, reasons: reasons
+            method: reasons.allSatisfy(Self.keepsVideo) ? .repackaged : .transcoded, reasons: reasons,
+            audioTracks: audio.compactMap { stream in
+                stream.index.map { AudioTrack(id: $0, name: stream.displayTitle ?? stream.language ?? "Track \($0)") }
+            },
+            audioTrackID: media.defaultAudioStreamIndex
         )
+    }
+
+    private static func hasSeparateSubtitles(_ media: MediaSourceInfo) -> Bool {
+        (media.mediaStreams ?? []).contains {
+            $0.type == .subtitle && $0.isExternal == true && $0.isTextSubtitleStream == true
+        }
     }
 
     func movie(_ id: String) async throws -> MediaItem {

@@ -21,7 +21,7 @@ struct PlaybackTests {
         {"PlaySessionId":"s1","MediaSources":[{"Id":"m1","Container":"mov,mp4,m4a","SupportsDirectPlay":true,
         "UseMostCompatibleTranscodingProfile":false}]}
         """)
-        let source = try await service.playback(for: "movie")
+        let source = try await service.playback(for: "movie", audioTrackID: nil)
         #expect(source.method == .directPlay)
         #expect(source.sessionID == "s1")
         #expect(source.url.path() == "/Videos/movie/stream.mov")
@@ -42,7 +42,7 @@ struct PlaybackTests {
         "TranscodingUrl":"/videos/movie/master.m3u8?ApiKey=token&TranscodeReasons=\(reasons)",
         "UseMostCompatibleTranscodingProfile":false}]}
         """)
-        let source = try await service.playback(for: "movie")
+        let source = try await service.playback(for: "movie", audioTrackID: nil)
         #expect(source.method == expected)
         #expect(source.url.host() == host)
         #expect(source.url.path() == "/videos/movie/master.m3u8")
@@ -55,7 +55,7 @@ struct PlaybackTests {
     ])
     func unplayableFilesAreReported(json: String) async {
         answer(json)
-        await #expect(throws: JellyfinError.cannotPlay) { try await service.playback(for: "movie") }
+        await #expect(throws: JellyfinError.cannotPlay) { try await service.playback(for: "movie", audioTrackID: nil) }
     }
 
     @Test func profileListsOnlyWhatAppleTVPlays() throws {
@@ -156,6 +156,64 @@ struct PlaybackTests {
         await model.stop()
     }
 
+    @Test func listsAudioTracksForPreparedStreams() async throws {
+        answer("""
+        {"PlaySessionId":"s1","MediaSources":[{"Id":"m1","SupportsDirectPlay":false,"DefaultAudioStreamIndex":2,
+        "TranscodingUrl":"/videos/movie/master.m3u8?TranscodeReasons=ContainerNotSupported",
+        "UseMostCompatibleTranscodingProfile":false,"MediaStreams":[
+        {"Type":"Video","Index":0},{"Type":"Audio","Index":1,"DisplayTitle":"English - DTS-HD MA 5.1"},
+        {"Type":"Audio","Index":2,"Language":"fre"},{"Type":"Subtitle","Index":3,"IsTextSubtitleStream":true}]}]}
+        """)
+        let source = try await service.playback(for: "movie", audioTrackID: nil)
+        #expect(source.audioTracks == [
+            AudioTrack(id: 1, name: "English - DTS-HD MA 5.1"), AudioTrack(id: 2, name: "fre"),
+        ])
+        #expect(source.audioTrackID == 2)
+    }
+
+    @Test func choosingATrackAsksForIt() async throws {
+        answer("""
+        {"MediaSources":[{"Id":"m1","SupportsDirectPlay":false,"TranscodingUrl":"/videos/movie/master.m3u8",
+        "UseMostCompatibleTranscodingProfile":false}]}
+        """)
+        _ = try await service.playback(for: "movie", audioTrackID: 2)
+        let body = try #require(StubServer.body(for: host, path: "/Items/movie/PlaybackInfo"))
+        let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(json["AudioStreamIndex"] as? Int == 2)
+        #expect(json["SubtitleStreamIndex"] as? Int == -1)
+        #expect(json["EnableDirectPlay"] as? Bool == false)
+    }
+
+    /// Subtitle files next to a movie only show up in a stream the server prepares.
+    @Test func separateSubtitlesUseAPreparedStream() async throws {
+        answer("""
+        {"MediaSources":[{"Id":"m1","Container":"mp4","SupportsDirectPlay":true,
+        "TranscodingUrl":"/videos/movie/master.m3u8","UseMostCompatibleTranscodingProfile":false,
+        "MediaStreams":[{"Type":"Subtitle","Index":0,"IsExternal":true,"IsTextSubtitleStream":true}]}]}
+        """)
+        let source = try await service.playback(for: "movie", audioTrackID: nil)
+        #expect(source.method == .repackaged)
+        #expect(source.url.path() == "/videos/movie/master.m3u8")
+    }
+
+    @Test @MainActor func switchingAudioKeepsThePosition() async throws {
+        let service = RecordingService()
+        let model = PlayerModel(item: FakeJellyfinService.library[3], startingAt: 20, service: service)
+        let task = Task { await model.run() }
+        for _ in 0..<200 where !(model.player.currentTime().seconds >= 21) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let first = model.player.currentItem
+        model.chooseAudio(2)
+        for _ in 0..<200 where model.player.currentItem === first || model.state != .playing {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(model.player.currentTime().seconds >= 20.9)
+        #expect(service.requestedAudio.withLock { $0 } == [nil, 2])
+        task.cancel()
+        await model.stop()
+    }
+
     @Test @MainActor func brokenFileShowsAMessage() async throws {
         let model = PlayerModel(item: FakeJellyfinService.library[3], service: FakeJellyfinService(mode: .library))
         await model.run()
@@ -166,12 +224,14 @@ struct PlaybackTests {
 /// Plays the fake movie and remembers every report.
 private final class RecordingService: JellyfinService {
     let reports = Mutex<[PlaybackReport]>([])
+    let requestedAudio = Mutex<[Int?]>([])
     private let fails: Bool
 
     init(fails: Bool = false) { self.fails = fails }
 
-    func playback(for itemID: String) async throws -> PlaybackSource {
-        PlaybackSource(itemID: itemID, sourceID: itemID, sessionID: "s", url: try await FakeMovie.url(), method: .directPlay)
+    func playback(for itemID: String, audioTrackID: Int?) async throws -> PlaybackSource {
+        requestedAudio.withLock { $0.append(audioTrackID) }
+        return PlaybackSource(itemID: itemID, sourceID: itemID, sessionID: "s", url: try await FakeMovie.url(), method: .directPlay)
     }
 
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {

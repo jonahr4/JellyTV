@@ -10,6 +10,9 @@
 - **Apple's own player.** Movies open in AVKit's standard tvOS player. Jellyfin gets an exact list of what Apple TV 4K can open and picks direct play when it can. The player shows which method was used, to make testing easier.
 - **MKV plays through HLS.** Jellyfin repackages the file and copies the video as it is. Audio the Apple TV can't use, such as DTS, becomes another track or Dolby Digital Plus 5.1.
 - **Progress goes to Jellyfin every 10 seconds,** and on start, pause, seek, and stop. Every report has a position, because Jellyfin marks a movie watched when a stop doesn't. Jellyfin decides when a movie counts as watched.
+- **Audio menu.** Jellyfin puts one audio track in a prepared stream, so the player gets an extra menu that asks for another and keeps the position. Directly played files use the player's own menu.
+- **Subtitle files next to a movie** make the app ask for a prepared stream, because the player can't see them otherwise. The video is still copied.
+- **Picture subtitles are not offered.** They would have to be drawn onto the video, which means re-encoding it. That is slow for 4K, and HDR colors would be wrong because tone mapping is off.
 - **HEVC must be tagged hvc1 or dvh1.** Apple's player refuses other tags. Jellyfin 12.1 fixes the tag without re-encoding.
 - **Dolby Vision profile 7 plays as HDR10.** Apple TV can't use its second layer.
 - **Sessions live in the Keychain.** They stay on one Apple TV and are never synced. The device ID is kept after signing out, so Jellyfin doesn't list the same Apple TV twice.

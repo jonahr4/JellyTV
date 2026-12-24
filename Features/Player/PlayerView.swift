@@ -23,7 +23,10 @@ struct PlayerView: View {
             case .loading:
                 ProgressView()
             case .playing, .finished:
-                SystemPlayer(player: model.player)
+                SystemPlayer(
+                    player: model.player, audioTracks: model.audioTracks, audioTrackID: model.audioTrackID,
+                    chooseAudio: model.chooseAudio
+                )
             case .failed(let reason):
                 ContentUnavailableView {
                     Label("Can't Play This Movie", systemImage: "play.slash")
@@ -50,6 +53,9 @@ struct PlayerView: View {
 /// Apple's standard tvOS player.
 private struct SystemPlayer: UIViewControllerRepresentable {
     let player: AVPlayer
+    let audioTracks: [AudioTrack]
+    let audioTrackID: Int?
+    let chooseAudio: (Int) -> Void
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
@@ -57,5 +63,19 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         return controller
     }
 
-    func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {}
+    func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+        // Subtitles, and audio inside directly played files, are already in the player's own menu.
+        guard audioTracks.count > 1 else {
+            controller.transportBarCustomMenuItems = []
+            return
+        }
+        controller.transportBarCustomMenuItems = [
+            UIMenu(
+                title: "Audio Track", image: UIImage(systemName: "speaker.wave.2"), options: .singleSelection,
+                children: audioTracks.map { track in
+                    UIAction(title: track.name, state: track.id == audioTrackID ? .on : .off) { _ in chooseAudio(track.id) }
+                }
+            ),
+        ]
+    }
 }
