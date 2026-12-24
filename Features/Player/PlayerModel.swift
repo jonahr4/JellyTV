@@ -22,6 +22,7 @@ final class PlayerModel {
     private let item: MediaItem
     private let service: any JellyfinService
     private let reportInterval: Duration
+    private let playlists = StreamPlaylists()
     private var start: Double?
     private var source: PlaybackSource?
     private var chosenAudio: Int?
@@ -97,7 +98,8 @@ final class PlayerModel {
             // No title or address, so logs are safe to share.
             Self.log.notice("\(source.method.rawValue, privacy: .public) \(source.reasons.joined(separator: ", "), privacy: .public)")
             Self.prepareAudio()
-            let playerItem = AVPlayerItem(url: source.url)
+            let asset = source.method == .directPlay ? AVURLAsset(url: source.url) : playlists.asset(for: source.url)
+            let playerItem = AVPlayerItem(asset: asset)
             playerItem.externalMetadata = metadata(for: source)
             player.replaceCurrentItem(with: playerItem)
             let reporting = Task { await reportRegularly() }
