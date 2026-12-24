@@ -112,9 +112,11 @@ final class NavigationTests: XCTestCase {
     }
 
     func testPasswordSignInAndSignOut() {
-        let app = launch("signin", reset: true)
+        let app = launch("signin-waiting", reset: true)
         openCodeScreen(app)
         let remote = XCUIRemote.shared
+        let link = app.buttons["Use a Password"]
+        for _ in 0..<20 where !link.hasFocus { Thread.sleep(forTimeInterval: 0.5) }
         remote.press(.select)
         XCTAssertTrue(app.textFields["signin.username"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1)
