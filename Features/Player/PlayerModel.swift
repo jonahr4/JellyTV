@@ -17,7 +17,8 @@ final class PlayerModel {
     private(set) var state = State.loading
     private(set) var audioTracks: [AudioTrack] = []
     private(set) var audioTrackID: Int?
-    private(set) var lowerBitrates: [Int] = []
+    private(set) var originalQuality: String?
+    private(set) var lowerQualities: [StreamingQuality] = []
     var maxBitrate: Int? { choices.maxBitrate }
     let player = AVPlayer()
 
@@ -102,7 +103,8 @@ final class PlayerModel {
             self.source = source
             audioTracks = source.audioTracks
             audioTrackID = source.audioTrackID
-            lowerBitrates = source.lowerBitrates
+            originalQuality = source.originalQuality
+            lowerQualities = source.lowerQualities
             hasStarted = false
             // Closed while the server was getting ready. stop() already ran, so end the job here.
             guard !Task.isCancelled else {

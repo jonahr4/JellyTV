@@ -1,4 +1,6 @@
-# JellyTV (placeholder name)
+# NightFin
+
+The app's name is NightFin. The project, repo, and app ID still say JellyTV, its first name.
 
 A native tvOS app for one person's Jellyfin server. Full plan: `docs/plan.md`.
 
@@ -19,7 +21,7 @@ A native tvOS app for one person's Jellyfin server. Full plan: `docs/plan.md`.
 - Artwork carries the screen. Use system components, text styles, materials, and focus effects first.
 - Focused items need room to grow, and returning to a row should restore focus.
 - No purple or blue gradients, glows, blobs, emoji, sparkle icons, metadata pills, nested boxes, or filler copy.
-- One exception, at Jonah's request: a small HDR or Dolby Vision badge on the movie page, only when the file has it.
+- One exception, at Jonah's request: the movie page shows one line of technical details, with small badges for resolution and HDR.
 - No Apple logos, branding, or artwork.
 
 ## Guardrails

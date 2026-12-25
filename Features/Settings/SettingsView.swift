@@ -8,24 +8,29 @@ struct SettingsView: View {
     @State private var userName: String?
     @State private var asksToSignOut = false
 
+    private var qualities: [(value: Int?, name: String)] {
+        [(nil, StreamingQuality.name(nil))] + StreamingQuality.all.map { ($0.bitrate, StreamingQuality.name($0)) }
+    }
+
+    private var languages: [(value: String?, name: String)] {
+        Language.common.map { ($0.code, $0.name) }
+    }
+
     var body: some View {
         @Bindable var settings = settings
         Form {
             Section {
-                Picker("Quality", selection: $settings.maxBitrate) {
-                    ForEach([nil] + StreamingQuality.bitrates.map(Optional.some), id: \.self) { Text(StreamingQuality.name($0)).tag($0) }
-                }
-                Picker("Audio Language", selection: $settings.audioLanguage) {
-                    Text("Automatic").tag(String?.none)
-                    ForEach(Language.common, id: \.code) { Text($0.name).tag(Optional($0.code)) }
-                }
-                Picker("Subtitles", selection: $settings.subtitleMode) {
-                    ForEach(AppSettings.SubtitleMode.allCases, id: \.self) { Text($0.name) }
-                }
+                ChoiceRow(title: "Quality", selection: $settings.maxBitrate, options: qualities)
+                ChoiceRow(title: "Audio Language", selection: $settings.audioLanguage, options: [(nil, "Automatic")] + languages)
+                ChoiceRow(
+                    title: "Subtitles", selection: $settings.subtitleMode,
+                    options: AppSettings.SubtitleMode.allCases.map { ($0, $0.name) }
+                )
                 if settings.subtitleMode == .always || settings.subtitleMode == .foreignAudio {
-                    Picker("Subtitle Language", selection: $settings.subtitleLanguage) {
-                        ForEach(Language.common, id: \.code) { Text($0.name).tag($0.code) }
-                    }
+                    ChoiceRow(
+                        title: "Subtitle Language", selection: $settings.subtitleLanguage,
+                        options: Language.common.map { ($0.code, $0.name) }
+                    )
                 }
             } header: {
                 Text("Playback")
@@ -37,6 +42,12 @@ struct SettingsView: View {
                 Toggle("Suggestions", isOn: $settings.showsSuggestions)
                 Toggle("Genres", isOn: $settings.showsGenres)
             }
+            Section("Requests") {
+                NavigationLink { SeerrView(service: service) } label: {
+                    LabeledContent("Seerr", value: settings.requestsServer == nil ? "Off" : "Connected")
+                }
+                .accessibilityIdentifier("setting.Seerr")
+            }
             Section("Account") {
                 LabeledContent("Server", value: server?.name ?? "")
                 LabeledContent("Jellyfin Version", value: server?.version ?? "")
@@ -45,7 +56,6 @@ struct SettingsView: View {
                 Button("Sign Out") { asksToSignOut = true }
             }
         }
-        .pickerStyle(.navigationLink)
         .frame(maxWidth: 1100)
         .frame(maxWidth: .infinity)
         .task { server = try? await service.server() }

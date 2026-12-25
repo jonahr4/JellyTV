@@ -28,6 +28,18 @@ struct MovieVersion: Equatable, Sendable, Identifiable {
     let id: String
     /// Such as "4K Dolby Vision".
     var name = ""
+    /// Such as "4K".
+    var resolution: String?
+    var width: Int?
+    var height: Int?
+    /// Such as "HEVC".
+    var videoCodec: String?
+    /// Such as "MKV".
+    var container: String?
+    /// Everything in the file, in bits per second.
+    var bitrate: Int?
+    /// In bytes.
+    var size: Int?
     /// Nil for standard video.
     var dynamicRange: DynamicRange?
     var audioTracks: [AudioTrack] = []

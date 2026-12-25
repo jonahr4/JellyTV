@@ -66,22 +66,42 @@ struct PlaybackSource: Equatable, Sendable {
     /// Only filled when the player's own menu can't list them, which is whenever the server prepares the stream.
     var audioTracks: [AudioTrack] = []
     var audioTrackID: Int?
-    /// Lower bitrates worth offering, highest first.
-    var lowerBitrates: [Int] = []
+    /// What the menu calls the original, such as "4K, 24.6 Mbps".
+    var originalQuality: String?
+    /// Worth offering, highest first.
+    var lowerQualities: [StreamingQuality] = []
 }
 
-enum StreamingQuality {
-    static let bitrates = [40_000_000, 20_000_000, 10_000_000, 5_000_000, 2_500_000]
+/// A lower quality to stream in. Bitrate alone tells them apart, so that is what gets saved.
+struct StreamingQuality: Equatable, Sendable {
+    let bitrate: Int
+    let resolution: String
+    /// The server shrinks anything wider.
+    let maxWidth: Int
+
+    static let all = [
+        StreamingQuality(bitrate: 40_000_000, resolution: "4K", maxWidth: 3840),
+        StreamingQuality(bitrate: 20_000_000, resolution: "1080p", maxWidth: 1920),
+        StreamingQuality(bitrate: 10_000_000, resolution: "1080p", maxWidth: 1920),
+        StreamingQuality(bitrate: 5_000_000, resolution: "720p", maxWidth: 1280),
+        StreamingQuality(bitrate: 2_500_000, resolution: "480p", maxWidth: 854),
+    ]
+
+    static func matching(_ bitrate: Int?) -> StreamingQuality? {
+        all.first { $0.bitrate == bitrate }
+    }
 
     /// Anything lower makes the server re-encode the video. That gets HDR colors wrong unless Jellyfin's tone mapping
     /// is on, and the app can't tell, so HDR movies only play as they are.
-    static func lower(than bitrate: Int?, isHDR: Bool) -> [Int] {
-        guard let bitrate, !isHDR else { return [] }
-        return bitrates.filter { $0 < bitrate }
+    static func lower(than version: MovieVersion) -> [StreamingQuality] {
+        guard let bitrate = version.bitrate, version.dynamicRange == nil else { return [] }
+        // Some room, because files are rarely exactly 1920 wide.
+        let width = (version.width ?? .max / 2) + 100
+        return all.filter { $0.bitrate < bitrate && $0.maxWidth <= width }
     }
 
-    static func name(_ bitrate: Int?) -> String {
-        guard let bitrate else { return "Original" }
-        return "\((Double(bitrate) / 1_000_000).formatted()) Mbps"
+    static func name(_ quality: StreamingQuality?) -> String {
+        guard let quality else { return "Original" }
+        return "\(quality.resolution), \(FileFormat.bitrate(quality.bitrate))"
     }
 }

@@ -113,6 +113,8 @@ struct RemoteLibraryTests {
         #expect(versions.map(\.name) == ["4K Dolby Vision", "File b", "File c"])
         #expect(versions[0].audioTracks.map(\.name) == ["English, Dolby Atmos 5.1", "English, AAC Stereo, Commentary"])
         #expect(versions[0].defaultAudioID == 1)
+        #expect(versions[0].resolution == "4K")
+        #expect(versions[0].width == 3840)
         #expect(versions[0].subtitles.map(\.name) == ["English", "French (1)", "French (2)"])
     }
 
