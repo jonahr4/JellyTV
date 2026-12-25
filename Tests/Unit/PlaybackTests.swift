@@ -161,12 +161,12 @@ struct PlaybackTests {
         {"PlaySessionId":"s1","MediaSources":[{"Id":"m1","SupportsDirectPlay":false,"DefaultAudioStreamIndex":2,
         "TranscodingUrl":"/videos/movie/master.m3u8?TranscodeReasons=ContainerNotSupported",
         "UseMostCompatibleTranscodingProfile":false,"MediaStreams":[
-        {"Type":"Video","Index":0},{"Type":"Audio","Index":1,"DisplayTitle":"English - DTS-HD MA 5.1"},
+        {"Type":"Video","Index":0},{"Type":"Audio","Index":1,"Language":"eng","Codec":"dts","Profile":"DTS-HD MA","Channels":6,"Title":"Made by someone"},
         {"Type":"Audio","Index":2,"Language":"fre"},{"Type":"Subtitle","Index":3,"IsTextSubtitleStream":true}]}]}
         """)
         let source = try await service.playback(for: "movie", choices: PlaybackChoices())
         #expect(source.audioTracks == [
-            AudioTrack(id: 1, name: "English - DTS-HD MA 5.1"), AudioTrack(id: 2, name: "fre", language: "fre"),
+            AudioTrack(id: 1, name: "English, DTS-HD 5.1", language: "eng"), AudioTrack(id: 2, name: "French", language: "fre"),
         ])
         #expect(source.audioTrackID == 2)
     }
