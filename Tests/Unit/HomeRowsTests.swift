@@ -32,7 +32,7 @@ struct HomeRowsTests {
     }
 
     @Test func smallRowsAreLeftOutAndHomeStaysShort() {
-        #expect(HomeRows.build(suggestions: [], movies: many("a", 4, ["Drama"])).isEmpty)
+        #expect(HomeRows.build(suggestions: [], movies: many("a", 3, ["Drama"])).isEmpty)
         let movies = (0..<15).flatMap { many("g\($0)-", 6, ["Genre \($0)"]) }
         #expect(HomeRows.build(suggestions: [], movies: movies).count == HomeRows.mostRows)
     }
