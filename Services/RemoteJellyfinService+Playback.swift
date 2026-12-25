@@ -12,7 +12,7 @@ extension RemoteJellyfinService {
                 return PlaybackSource(
                     itemID: itemID, sourceID: id, sessionID: response.playSessionID,
                     url: directURL(itemID: itemID, media: media, sessionID: response.playSessionID), method: .directPlay,
-                    lowerBitrates: Self.lowerBitrates(media)
+                    originalQuality: Self.originalQuality(media), lowerQualities: Self.lowerQualities(media)
                 )
             }
             // The player can't see subtitle files next to the movie. A repackaged stream includes them.
@@ -28,7 +28,10 @@ extension RemoteJellyfinService {
         let maxBitrate = choices.maxBitrate ?? AppleTVProfile.maxBitrate
         let response = try await send(Paths.getPostedPlaybackInfo(itemID: itemID, PlaybackInfoDto(
             audioStreamIndex: choices.audioTrackID,
-            deviceProfile: AppleTVProfile.device(simpleAudio: choices.simpleAudio, maxBitrate: maxBitrate),
+            deviceProfile: AppleTVProfile.device(
+                simpleAudio: choices.simpleAudio, maxBitrate: maxBitrate,
+                maxWidth: StreamingQuality.matching(choices.maxBitrate)?.maxWidth
+            ),
             enableDirectPlay: allowsDirectPlay,
             enableDirectStream: true,
             enableTranscoding: true,
@@ -55,12 +58,19 @@ extension RemoteJellyfinService {
             method: reasons.allSatisfy(Self.keepsVideo) ? .repackaged : .transcoded, reasons: reasons,
             audioTracks: AudioTrack.all(in: media),
             audioTrackID: media.defaultAudioStreamIndex,
-            lowerBitrates: Self.lowerBitrates(media)
+            originalQuality: Self.originalQuality(media),
+            lowerQualities: Self.lowerQualities(media)
         )
     }
 
-    private static func lowerBitrates(_ media: MediaSourceInfo) -> [Int] {
-        StreamingQuality.lower(than: media.bitrate, isHDR: MovieVersion(media)?.dynamicRange != nil)
+    private static func lowerQualities(_ media: MediaSourceInfo) -> [StreamingQuality] {
+        MovieVersion(media).map(StreamingQuality.lower) ?? []
+    }
+
+    private static func originalQuality(_ media: MediaSourceInfo) -> String? {
+        let version = MovieVersion(media)
+        let parts = [version?.resolution, version?.bitrate.map(FileFormat.bitrate)].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
     private static func hasSeparateSubtitles(_ media: MediaSourceInfo) -> Bool {

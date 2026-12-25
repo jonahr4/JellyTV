@@ -25,7 +25,8 @@ struct PlayerView: View {
             case .playing, .finished:
                 SystemPlayer(
                     player: model.player, audioTracks: model.audioTracks, audioTrackID: model.audioTrackID,
-                    chooseAudio: model.chooseAudio, lowerBitrates: model.lowerBitrates, maxBitrate: model.maxBitrate,
+                    chooseAudio: model.chooseAudio, originalQuality: model.originalQuality,
+                    lowerQualities: model.lowerQualities, maxBitrate: model.maxBitrate,
                     chooseQuality: model.chooseQuality
                 )
             case .failed(let reason):
@@ -57,7 +58,8 @@ private struct SystemPlayer: UIViewControllerRepresentable {
     let audioTracks: [AudioTrack]
     let audioTrackID: Int?
     let chooseAudio: (Int) -> Void
-    let lowerBitrates: [Int]
+    let originalQuality: String?
+    let lowerQualities: [StreamingQuality]
     let maxBitrate: Int?
     let chooseQuality: (Int?) -> Void
 
@@ -78,14 +80,15 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 }
             ))
         }
-        if !lowerBitrates.isEmpty {
-            let choices = [nil] + lowerBitrates.map(Optional.some)
+        if !lowerQualities.isEmpty {
+            let choices = [nil] + lowerQualities.map(Optional.some)
             menus.append(UIMenu(
                 title: "Quality", image: UIImage(systemName: "slider.horizontal.3"), options: .singleSelection,
-                children: choices.map { bitrate in
-                    UIAction(title: StreamingQuality.name(bitrate), state: bitrate == maxBitrate ? .on : .off) { _ in
-                        chooseQuality(bitrate)
-                    }
+                children: choices.map { quality in
+                    UIAction(
+                        title: StreamingQuality.name(quality), subtitle: quality == nil ? originalQuality : nil,
+                        state: quality?.bitrate == maxBitrate ? .on : .off
+                    ) { _ in chooseQuality(quality?.bitrate) }
                 }
             ))
         }

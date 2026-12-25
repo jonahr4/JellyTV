@@ -15,8 +15,10 @@ enum AppleTVProfile {
     /// High enough that Jellyfin never shrinks a 4K remux to save bandwidth.
     static let maxBitrate = 200_000_000
 
-    static func device(simpleAudio: Bool = false, maxBitrate: Int = maxBitrate) -> DeviceProfile {
-        DeviceProfile(
+    static func device(simpleAudio: Bool = false, maxBitrate: Int = maxBitrate, maxWidth: Int? = nil) -> DeviceProfile {
+        // Only when a lower resolution was picked. The server shrinks anything wider.
+        let size = maxWidth.map { [condition(.width, .lessThanEqual, String($0))] } ?? []
+        return DeviceProfile(
             codecProfiles: [
                 CodecProfile(
                     codec: "h264",
@@ -25,7 +27,7 @@ enum AppleTVProfile {
                         condition(.videoLevel, .lessThanEqual, "52"),
                         condition(.videoBitDepth, .lessThanEqual, "8"),
                         condition(.isInterlaced, .notEquals, "true"),
-                    ],
+                    ] + size,
                     type: .video
                 ),
                 CodecProfile(
@@ -36,7 +38,7 @@ enum AppleTVProfile {
                         condition(.videoRangeType, .equalsAny, videoRanges),
                         // Apple's player refuses HEVC tagged any other way. Jellyfin fixes the tag without re-encoding.
                         condition(.videoCodecTag, .equalsAny, "hvc1|dvh1", required: true),
-                    ],
+                    ] + size,
                     type: .video
                 ),
             ],

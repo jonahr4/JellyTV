@@ -37,6 +37,13 @@ extension MovieVersion {
         self.init(
             id: id,
             name: [video.flatMap(Self.resolution), range?.rawValue].compactMap(\.self).joined(separator: " "),
+            resolution: video.flatMap(Self.resolution),
+            width: video?.width,
+            height: video?.height,
+            videoCodec: video?.codec.map(Self.codecName),
+            container: media.container.map(Self.containerName),
+            bitrate: media.bitrate,
+            size: media.size,
             dynamicRange: range,
             audioTracks: AudioTrack.all(in: media),
             defaultAudioID: media.defaultAudioStreamIndex,
@@ -55,6 +62,21 @@ extension MovieVersion {
             version.name = sources.first { $0.id == version.id }?.name ?? version.name
             return version
         }
+    }
+
+    private static func codecName(_ codec: String) -> String {
+        switch codec.lowercased() {
+        case "h264": "H.264"
+        case "hevc", "h265": "HEVC"
+        default: codec.uppercased()
+        }
+    }
+
+    /// Jellyfin can list several names for one container, such as "mov,mp4,m4a".
+    private static func containerName(_ container: String) -> String {
+        let names = container.lowercased().split(separator: ",")
+        if names.contains("mp4") { return "MP4" }
+        return names.first == "matroska" ? "MKV" : (names.first ?? "").uppercased()
     }
 
     /// Goes by width too, because widescreen movies have fewer lines.

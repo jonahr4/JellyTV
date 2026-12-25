@@ -201,21 +201,29 @@ struct PlaybackTests {
     @Test func lowerQualityIsAskedFor() async throws {
         answer("""
         {"MediaSources":[{"Id":"m1","SupportsDirectPlay":false,"Bitrate":12000000,"TranscodingUrl":"/videos/movie/master.m3u8",
-        "UseMostCompatibleTranscodingProfile":false,"MediaStreams":[{"Type":"Video","Index":0,"VideoRangeType":"SDR"}]}]}
+        "UseMostCompatibleTranscodingProfile":false,"MediaStreams":[{"Type":"Video","Index":0,"Width":1920,"Height":800,"VideoRangeType":"SDR"}]}]}
         """)
         let source = try await service.playback(for: "movie", choices: PlaybackChoices(maxBitrate: 5_000_000))
-        #expect(source.lowerBitrates == [10_000_000, 5_000_000, 2_500_000])
+        #expect(source.lowerQualities.map(\.bitrate) == [10_000_000, 5_000_000, 2_500_000])
+        #expect(source.originalQuality == "1080p, 12 Mbps")
         let body = try #require(StubServer.body(for: host, path: "/Items/movie/PlaybackInfo"))
         let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         #expect(json["MaxStreamingBitrate"] as? Int == 5_000_000)
-        #expect((json["DeviceProfile"] as? [String: Any])?["MaxStreamingBitrate"] as? Int == 5_000_000)
+        let profile = try #require(json["DeviceProfile"] as? [String: Any])
+        #expect(profile["MaxStreamingBitrate"] as? Int == 5_000_000)
+        let limits = (profile["CodecProfiles"] as? [[String: Any]] ?? []).flatMap { $0["Conditions"] as? [[String: Any]] ?? [] }
+        #expect(limits.filter { $0["Property"] as? String == "Width" }.map { $0["Value"] as? String } == ["1280", "1280"])
     }
 
-    @Test func hdrOnlyPlaysAsItIs() {
-        #expect(StreamingQuality.lower(than: 60_000_000, isHDR: true).isEmpty)
-        #expect(StreamingQuality.lower(than: nil, isHDR: false).isEmpty)
+    @Test func lowerQualitiesFitTheFile() {
+        let movie = MovieVersion(id: "1", width: 3840, bitrate: 25_000_000)
+        #expect(StreamingQuality.lower(than: movie).map(\.resolution) == ["1080p", "1080p", "720p", "480p"])
+        // A 1080p file is never offered in 4K, however big it is.
+        #expect(StreamingQuality.lower(than: MovieVersion(id: "1", width: 1920, bitrate: 60_000_000)).first?.resolution == "1080p")
+        #expect(StreamingQuality.lower(than: MovieVersion(id: "1", width: 3840, bitrate: 60_000_000, dynamicRange: .hdr)).isEmpty)
+        #expect(StreamingQuality.lower(than: MovieVersion(id: "1")).isEmpty)
         #expect(StreamingQuality.name(nil) == "Original")
-        #expect(StreamingQuality.name(20_000_000) == "20 Mbps")
+        #expect(StreamingQuality.name(StreamingQuality.matching(2_500_000)) == "480p, 2.5 Mbps")
     }
 
     @Test @MainActor func changingQualityKeepsThePosition() async throws {

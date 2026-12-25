@@ -28,6 +28,11 @@ struct MovieDetailView: View {
     }
 
     private var item: MediaItem { details.item }
+    /// The track that will play.
+    private var audio: AudioTrack? {
+        let id = resolvedChoices.audioTrackID ?? version?.defaultAudioID
+        return version?.audioTracks.first { $0.id == id } ?? version?.audioTracks.first
+    }
     private var hasRows: Bool { !related.isEmpty || !details.cast.isEmpty }
     private var version: MovieVersion? {
         details.versions.first { $0.id == choices.versionID } ?? details.versions.first
@@ -66,19 +71,17 @@ struct MovieDetailView: View {
         .fullScreenCover(item: $playback) { playback in
             PlayerView(item: item, startingAt: playback.start, choices: resolvedChoices, service: service) { await refresh() }
         }
-        .fullScreenCover(isPresented: $showsOverview) { OverviewView(item: item) }
+        .fullScreenCover(isPresented: $showsOverview) { OverviewView(item: item, version: version) }
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        VStack(alignment: .leading, spacing: 24) {
             MovieTitle(item: item)
-            HStack(spacing: 20) {
-                Text(summary)
-                if let range = version?.dynamicRange { RangeBadge(range: range) }
-            }
+            Text(summary)
             .font(.callout)
             .foregroundStyle(.secondary)
             .frame(maxWidth: 1000, alignment: .leading)
+            if let version { FileSummary(version: version, audio: audio) }
             if !item.overview.isEmpty {
                 Button { showsOverview = true } label: {
                     Text(item.overview)
@@ -152,18 +155,6 @@ private struct MovieTitle: View {
     }
 }
 
-private struct RangeBadge: View {
-    let range: MovieVersion.DynamicRange
-
-    var body: some View {
-        Text(range.rawValue)
-            .font(.caption2).bold()
-            .padding(.horizontal, 10)
-            .padding(.vertical, 3)
-            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.secondary, lineWidth: 2) }
-    }
-}
-
 /// Fills the screen, darkened where the text sits.
 private struct Backdrop: View {
     let item: MediaItem
@@ -197,17 +188,23 @@ private struct OverviewButtonStyle: ButtonStyle {
     }
 }
 
+/// The whole description, with everything known about the file.
 private struct OverviewView: View {
     let item: MediaItem
+    let version: MovieVersion?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 32) {
-            Text(item.title).font(.title2).bold()
-            Text(item.overview).font(.body)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
+                Text(item.title).font(.title2).bold()
+                Text(item.overview).font(.body)
+                if let version { FileDetails(version: version).padding(.top, 16) }
+            }
+            .frame(maxWidth: 1100, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 60)
+            .focusable()
         }
-        .frame(maxWidth: 1100, maxHeight: .infinity, alignment: .leading)
-        .frame(maxWidth: .infinity)
-        .focusable()
         .presentationBackground(.ultraThinMaterial)
     }
 }

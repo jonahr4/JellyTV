@@ -186,8 +186,27 @@ final class NavigationTests: XCTestCase {
 
         remote.press(.up)
         for _ in 0..<4 { remote.press(.right) }
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quality'")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["setting.Quality"].firstMatch.waitForExistence(timeout: 10))
         capture("settings", app)
+        // Choosing something has to stick and leave focus in Settings.
+        let quality = app.descendants(matching: .any)["setting.Quality"].firstMatch
+        remote.press(.down)
+        Thread.sleep(forTimeInterval: 1)
+        remote.press(.select)
+        Thread.sleep(forTimeInterval: 1.5)
+        capture("settings-quality", app)
+        // Back leaves the list without leaving Settings.
+        remote.press(.menu)
+        XCTAssertTrue(quality.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        remote.press(.select)
+        Thread.sleep(forTimeInterval: 1.5)
+        remote.press(.down)
+        remote.press(.select)
+        XCTAssertTrue(quality.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        capture("settings-changed", app)
+        XCTAssertTrue(app.staticTexts["4K, 40 Mbps"].exists || "\(quality.label) \(quality.value ?? "")".contains("4K"))
         let signOut = app.buttons["Sign Out"]
         for _ in 0..<15 where !(signOut.exists && signOut.hasFocus) {
             remote.press(.down)

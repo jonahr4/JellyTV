@@ -89,7 +89,8 @@ struct FakeJellyfinService: JellyfinService {
         if itemID == "Harbor Lights" { throw JellyfinError.cannotPlay }
         return PlaybackSource(
             itemID: itemID, sourceID: itemID, sessionID: "fake", url: try await FakeMovie.url(), method: .directPlay,
-            audioTracks: Self.audioTracks, audioTrackID: choices.audioTrackID ?? 1, lowerBitrates: [10_000_000, 5_000_000]
+            audioTracks: Self.audioTracks, audioTrackID: choices.audioTrackID ?? 1, 
+            originalQuality: "4K, 24.6 Mbps", lowerQualities: Array(StreamingQuality.all.suffix(3))
         )
     }
 
@@ -132,10 +133,14 @@ struct FakeJellyfinService: JellyfinService {
         let subtitles = [SubtitleTrack(id: 3, name: "English", language: "eng"), SubtitleTrack(id: 4, name: "French", language: "fre")]
         return [
             MovieVersion(
-                id: id, name: "4K Dolby Vision", dynamicRange: .dolbyVision, audioTracks: audioTracks, defaultAudioID: 1,
+                id: id, name: "4K Dolby Vision", resolution: "4K", width: 3840, height: 1600, videoCodec: "HEVC", container: "MKV",
+                bitrate: 24_600_000, size: 23_600_000_000, dynamicRange: .dolbyVision, audioTracks: audioTracks, defaultAudioID: 1,
                 subtitles: subtitles
             ),
-            MovieVersion(id: id + "-hd", name: "1080p", audioTracks: [audioTracks[0]], defaultAudioID: 1, subtitles: subtitles),
+            MovieVersion(
+                id: id + "-hd", name: "1080p", resolution: "1080p", width: 1920, height: 800, videoCodec: "H.264", container: "MP4",
+                bitrate: 8_200_000, size: 7_900_000_000, audioTracks: [audioTracks[0]], defaultAudioID: 1, subtitles: subtitles
+            ),
         ]
     }
 
