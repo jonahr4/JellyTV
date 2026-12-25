@@ -28,7 +28,7 @@ struct RemoteJellyfinService: JellyfinService {
             configuration: .init(
                 url: url,
                 accessToken: user?.accessToken,
-                client: "JellyTV",
+                client: "NightFin",
                 deviceName: "Apple TV",
                 deviceID: deviceID,
                 version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
