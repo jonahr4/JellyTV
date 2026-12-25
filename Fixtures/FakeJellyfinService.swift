@@ -87,7 +87,7 @@ struct FakeJellyfinService: JellyfinService {
         if itemID == "Harbor Lights" { throw JellyfinError.cannotPlay }
         return PlaybackSource(
             itemID: itemID, sourceID: itemID, sessionID: "fake", url: try await FakeMovie.url(), method: .directPlay,
-            audioTracks: Self.audioTracks, audioTrackID: choices.audioTrackID ?? 1
+            audioTracks: Self.audioTracks, audioTrackID: choices.audioTrackID ?? 1, lowerBitrates: [10_000_000, 5_000_000]
         )
     }
 

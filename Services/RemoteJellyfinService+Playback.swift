@@ -11,7 +11,8 @@ extension RemoteJellyfinService {
             guard Self.hasSeparateSubtitles(media) else {
                 return PlaybackSource(
                     itemID: itemID, sourceID: id, sessionID: response.playSessionID,
-                    url: directURL(itemID: itemID, media: media, sessionID: response.playSessionID), method: .directPlay
+                    url: directURL(itemID: itemID, media: media, sessionID: response.playSessionID), method: .directPlay,
+                    lowerBitrates: Self.lowerBitrates(media)
                 )
             }
             // The player can't see subtitle files next to the movie. A repackaged stream includes them.
@@ -24,13 +25,14 @@ extension RemoteJellyfinService {
     private func playbackInfo(
         for itemID: String, choices: PlaybackChoices, allowsDirectPlay: Bool
     ) async throws -> PlaybackInfoResponse {
+        let maxBitrate = choices.maxBitrate ?? AppleTVProfile.maxBitrate
         let response = try await send(Paths.getPostedPlaybackInfo(itemID: itemID, PlaybackInfoDto(
             audioStreamIndex: choices.audioTrackID,
-            deviceProfile: AppleTVProfile.device(simpleAudio: choices.simpleAudio),
+            deviceProfile: AppleTVProfile.device(simpleAudio: choices.simpleAudio, maxBitrate: maxBitrate),
             enableDirectPlay: allowsDirectPlay,
             enableDirectStream: true,
             enableTranscoding: true,
-            maxStreamingBitrate: AppleTVProfile.maxBitrate,
+            maxStreamingBitrate: maxBitrate,
             // Without this, Jellyfin ignores the audio and subtitle choices. A movie's main file shares its ID.
             mediaSourceID: choices.versionID ?? itemID,
             // Off to start. A default picture subtitle would otherwise force a re-encode.
@@ -52,8 +54,13 @@ extension RemoteJellyfinService {
             itemID: itemID, sourceID: sourceID, sessionID: response.playSessionID, url: url,
             method: reasons.allSatisfy(Self.keepsVideo) ? .repackaged : .transcoded, reasons: reasons,
             audioTracks: AudioTrack.all(in: media),
-            audioTrackID: media.defaultAudioStreamIndex
+            audioTrackID: media.defaultAudioStreamIndex,
+            lowerBitrates: Self.lowerBitrates(media)
         )
+    }
+
+    private static func lowerBitrates(_ media: MediaSourceInfo) -> [Int] {
+        StreamingQuality.lower(than: media.bitrate, isHDR: MovieVersion(media)?.dynamicRange != nil)
     }
 
     private static func hasSeparateSubtitles(_ media: MediaSourceInfo) -> Bool {

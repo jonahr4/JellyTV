@@ -11,12 +11,14 @@ final class PlayerModel {
     }
 
     private enum Event: Sendable {
-        case status(AVPlayerItem.Status), moved, ended, brokeOff, audioChosen
+        case status(AVPlayerItem.Status), moved, ended, brokeOff, choiceMade
     }
 
     private(set) var state = State.loading
     private(set) var audioTracks: [AudioTrack] = []
     private(set) var audioTrackID: Int?
+    private(set) var lowerBitrates: [Int] = []
+    var maxBitrate: Int? { choices.maxBitrate }
     let player = AVPlayer()
 
     private let item: MediaItem
@@ -68,7 +70,14 @@ final class PlayerModel {
     func chooseAudio(_ id: Int) {
         guard id != audioTrackID, state == .playing else { return }
         choices.audioTrackID = id
-        send?(.audioChosen)
+        send?(.choiceMade)
+    }
+
+    /// Nil goes back to the original. The server prepares each bitrate separately, so this asks for a new stream too.
+    func chooseQuality(_ bitrate: Int?) {
+        guard bitrate != choices.maxBitrate, state == .playing else { return }
+        choices.maxBitrate = bitrate
+        send?(.choiceMade)
     }
 
     /// Call when the player closes. Returns once the server has the final position.
@@ -80,7 +89,7 @@ final class PlayerModel {
     }
 
     private enum Outcome {
-        case done, reconnect, switchAudio, simplifyAudio
+        case done, reconnect, switchStream, simplifyAudio
     }
 
     private func playOnce() async -> Outcome {
@@ -89,6 +98,7 @@ final class PlayerModel {
             self.source = source
             audioTracks = source.audioTracks
             audioTrackID = source.audioTrackID
+            lowerBitrates = source.lowerBitrates
             hasStarted = false
             // Closed while the server was getting ready. stop() already ran, so end the job here.
             guard !Task.isCancelled else {
@@ -173,10 +183,11 @@ final class PlayerModel {
             case .ended:
                 state = .finished
                 return .done
-            case .audioChosen:
+            case .choiceMade:
                 notePosition()
                 player.pause()
-                return .switchAudio
+                await rememberSubtitles(in: playerItem)
+                return .switchStream
             case .status:
                 continue
             }
@@ -193,6 +204,13 @@ final class PlayerModel {
         case .track(let index) where group.options.indices.contains(index): playerItem.select(group.options[index], in: group)
         case .track: break
         }
+    }
+
+    /// Carries what was picked in the player's own menu over to the next stream.
+    private func rememberSubtitles(in playerItem: AVPlayerItem) async {
+        guard let group = try? await playerItem.asset.loadMediaSelectionGroup(for: .legible) else { return }
+        let selected = playerItem.currentMediaSelection.selectedMediaOption(in: group)
+        choices.subtitles = selected.flatMap(group.options.firstIndex).map { .track($0) } ?? .off
     }
 
     /// Also keeps the server from ending the job while the movie is paused.
