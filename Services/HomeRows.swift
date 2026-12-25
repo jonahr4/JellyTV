@@ -16,7 +16,7 @@ struct HomeRow: Equatable, Sendable, Identifiable {
 
 /// Decides which rows go under Continue Watching and Recently Added.
 enum HomeRows {
-    static let smallestRow = 5
+    static let smallestRow = 4
     static let largestRow = 20
     static let mostRows = 9
 
@@ -28,7 +28,7 @@ enum HomeRows {
         while !waiting.isEmpty, rows.count < mostRows {
             let row = waiting.removeFirst()
             // The same movies in two rows in a row make a library feel small.
-            let nearby = Set(rows.suffix(2).flatMap { $0.items.map(\.id) })
+            let nearby = Set(rows.last?.items.map(\.id) ?? [])
             let items = row.items.filter { !nearby.contains($0.id) }
             guard items.count >= smallestRow, !rows.contains(where: { $0.title == row.title }) else { continue }
             rows.append(HomeRow(title: row.title, items: Array(items.prefix(largestRow))))
