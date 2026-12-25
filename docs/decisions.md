@@ -28,6 +28,7 @@
 - **Signing uses a local file.** `make device` reads the Apple team ID from `.env.local`, which git ignores, and passes it to Xcode. The project stays unsigned, so the simulator and GitHub builds need no account.
 - **Home rows are put together in the app.** Jellyfin suggests rows from what was watched. The app mixes in genres, most watched first, and drops small rows and movies that just appeared in a row above. It reads the whole movie list to do this, which is fine for one person's library.
 - **Quality choices only go down, and not for HDR.** Anything below Original makes the server re-encode the video. HDR colors would be wrong without tone mapping, and the app can't tell whether it is on. If a lower quality fails, the app returns to Original at the same place.
+- **Movies start before their subtitles are ready.** The first time, Jellyfin reads the whole MKV to pull out its subtitles. One movie waited 65 seconds for that. The app starts the movie without them, asks the server to prepare them, and turns them on when they arrive.
 
 ## Open
 - Which GitHub identity opens PRs
