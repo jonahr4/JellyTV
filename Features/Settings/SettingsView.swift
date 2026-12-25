@@ -42,7 +42,7 @@ struct SettingsView: View {
                 LabeledContent("Jellyfin Version", value: server?.version ?? "")
                 LabeledContent("Signed In As", value: userName ?? "")
                 LabeledContent("App Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-                Button("Sign Out", role: .destructive) { asksToSignOut = true }
+                Button("Sign Out") { asksToSignOut = true }
             }
         }
         .pickerStyle(.navigationLink)

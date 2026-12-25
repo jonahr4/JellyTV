@@ -186,7 +186,7 @@ final class NavigationTests: XCTestCase {
 
         remote.press(.up)
         for _ in 0..<4 { remote.press(.right) }
-        XCTAssertTrue(app.staticTexts["Playback"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quality'")).firstMatch.waitForExistence(timeout: 10))
         capture("settings", app)
         let signOut = app.buttons["Sign Out"]
         for _ in 0..<15 where !(signOut.exists && signOut.hasFocus) {
