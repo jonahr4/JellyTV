@@ -1,7 +1,7 @@
 # Decisions
 
 ## 2026-12-24
-- **SwiftUI, tvOS 26 minimum.** Jonah believes he has the newest Apple TV. Confirm in Settings > General > About.
+- **SwiftUI, tvOS 26 minimum.** The Apple TV is a 4K (3rd generation, AppleTV14,1) on tvOS 27.2.1, checked when it was paired.
 - **XcodeGen.** `project.yml` is the source of truth and the Xcode project is not committed.
 - **Jellyfin SDK.** `jellyfin-sdk-swift` is pinned to 3.3.0, which was generated for Jellyfin 12.1. It is MPL-2.0 and used unmodified. `Get`, which it already uses, is listed too so the app can read its status code errors. Packages they bring in are not pinned, because the lock file lives in the generated project.
 - **Jellyfin 12.1 is the oldest supported server.** Newer versions are allowed so a server update doesn't lock the app out.
@@ -24,6 +24,7 @@
 - **Public repo, hosted runners.** GitHub's standard `xcode-27` runner is free for public repos and has the same Xcode and tvOS versions as the MacBook. This replaces the plan to build on the Mac mini, which would be unsafe for a public repo.
 - **Private notes stay local.** `docs/private/` and design reference images are ignored by git.
 - **Plain HTTP is allowed.** The app connects straight to the server over a private network, so `App/Info.plist` sets `NSAllowsArbitraryLoads`. In the tvOS 27.2 simulator, `NSAllowsLocalNetworking` alone did not allow the connection. A narrower exception would put server details in this public repo. The tradeoff is that Apple's HTTPS requirement is off for every address, so the app should only contact the server typed in at sign-in. App Store review would ask for a justification.
+- **Signing uses a local file.** `make device` reads the Apple team ID from `.env.local`, which git ignores, and passes it to Xcode. The project stays unsigned, so the simulator and GitHub builds need no account.
 
 ## Open
 - Which GitHub identity opens PRs

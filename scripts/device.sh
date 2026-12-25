@@ -14,7 +14,7 @@ device=$(python3 - "$list" <<'P'
 import json, sys
 for d in json.load(open(sys.argv[1]))["result"]["devices"]:
     h, c = d.get("hardwareProperties", {}), d.get("connectionProperties", {})
-    if h.get("platform") == "tvOS" and h.get("reality") == "physical" and c.get("pairingState") == "paired":
+    if h.get("productType", "").startswith("AppleTV") and h.get("reality") != "simulated" and c.get("pairingState") == "paired":
         print(h["udid"]); break
 P
 )
