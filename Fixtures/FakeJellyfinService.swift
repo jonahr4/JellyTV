@@ -64,6 +64,15 @@ struct FakeJellyfinService: JellyfinService {
         )
     }
 
+    func homeRows() async throws -> [HomeRow] {
+        let movies = try await movies()
+        guard !movies.isEmpty else { return [] }
+        return [
+            HomeRow(title: "Because You Watched Night Ferry", items: Array(movies.suffix(6))),
+            HomeRow(title: "Mystery", items: Array(movies.dropFirst(2).prefix(6))),
+        ]
+    }
+
     func movies() async throws -> [MediaItem] {
         switch mode {
         case .library, .signIn, .waiting: Self.library.map(Self.updated)
