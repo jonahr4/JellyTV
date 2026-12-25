@@ -31,6 +31,8 @@
 - **Movies start before their subtitles are ready.** The first time, Jellyfin reads the whole MKV to pull out its subtitles. One movie waited 65 seconds for that. The app starts the movie without them, asks the server to prepare them, and turns them on when they arrive.
 - **Requests go through Seerr only.** It passes them on to whatever finds the movies, so the app needs no other addresses or keys. It is off until someone adds an address in Settings. Seerr asks Jellyfin for a Quick Connect code and the app approves it with the session it already has, so there is no password to type and nothing extra to store. Posters come through Seerr too, so the Apple TV only talks to addresses someone typed in.
 - **Settings lists are built by hand.** SwiftUI's picker opened an empty page on tvOS 27, and its menu style leaves out the title.
+- **The icon is drawn by a script.** `scripts/make-icon.swift` makes every size in three layers, so tvOS can tilt it. It is a play button shaped like a fin, in glass over a dark disc with gold light behind it.
+- **The app is called NightFin.** Jonah picked it. No app or project with that name turned up on the US App Store or GitHub on December 25, 2026, which is not a trademark check. The project, repo, and app ID keep the old name, because a new ID would install a second app and sign people out.
 
 ## Open
 - Which GitHub identity opens PRs
