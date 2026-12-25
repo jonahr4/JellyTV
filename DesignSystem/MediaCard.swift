@@ -24,7 +24,7 @@ struct MediaCard: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title).font(.caption).lineLimit(1)
-                Text(item.remainingText ?? String(item.year))
+                Text(item.remainingText ?? item.year.map(String.init) ?? " ")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }

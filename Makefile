@@ -2,10 +2,11 @@ SHELL := /bin/bash
 export PATH := /opt/homebrew/bin:$(PATH)
 
 BUILD := build
+# "-" signs locally with no account. The Keychain refuses unsigned apps, even in the simulator.
 XCODEBUILD = xcodebuild -project JellyTV.xcodeproj -scheme JellyTV \
-	-destination "id=$$sim" -derivedDataPath $(BUILD)/DerivedData CODE_SIGNING_ALLOWED=NO -quiet
+	-destination "id=$$sim" -derivedDataPath $(BUILD)/DerivedData CODE_SIGN_IDENTITY=- -quiet
 
-.PHONY: setup generate build test screenshot verify clean
+.PHONY: setup generate build test screenshot verify device clean
 
 setup:
 	command -v xcodegen >/dev/null || brew install xcodegen
@@ -29,6 +30,10 @@ screenshot: test
 
 verify: screenshot
 	@echo "verify passed (fake data, simulator only)"
+
+# Needs a paired Apple TV and a local team ID. See docs/device.md.
+device: generate
+	scripts/device.sh
 
 clean:
 	rm -rf $(BUILD) JellyTV.xcodeproj

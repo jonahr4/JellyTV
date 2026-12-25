@@ -2,9 +2,10 @@ import XCTest
 
 @MainActor
 final class NavigationTests: XCTestCase {
-    private func launch(_ mode: String) -> XCUIApplication {
+    private func launch(_ mode: String, reset: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
+        if reset { app.launchEnvironment["JELLYTV_FAKE_RESET"] = "1" }
         app.launchEnvironment["JELLYTV_FAKE"] = mode
         app.launch()
         return app
@@ -20,8 +21,9 @@ final class NavigationTests: XCTestCase {
 
         let focused = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
         XCTAssertTrue(focused.waitForExistence(timeout: 5))
-        let title = focused.label
         capture("home-focused", app)
+        // Read after the capture's pause. Focus can still be moving before it.
+        let title = focused.label
         remote.press(.select)
 
         let heading = app.staticTexts["detail.title"]
@@ -34,6 +36,69 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(focused.label, title)
     }
 
+    func testPlayAndReturn() {
+        let app = launch("library")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+        let remote = XCUIRemote.shared
+        focus("The Salt Road", app)
+        remote.press(.select)
+        let heading = app.staticTexts["detail.title"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        remote.press(.select)
+        // The player hides its controls from tests, so this follows focus. Unit tests check that time advances.
+        let resume = app.buttons["Resume"]
+        Thread.sleep(forTimeInterval: 2)
+        capture("player", app)
+        XCTAssertFalse(resume.hasFocus)
+        XCTAssertFalse(app.staticTexts["Can't Play This Movie"].exists)
+        // The first press can just hide the player's controls.
+        for _ in 0..<3 where !resume.hasFocus {
+            remote.press(.menu)
+            Thread.sleep(forTimeInterval: 2)
+        }
+        XCTAssertTrue(resume.hasFocus)
+    }
+
+    func testWatchedMovieJoinsContinueWatching() {
+        let app = launch("library")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+        let remote = XCUIRemote.shared
+        let start = app.buttons["Copper Sky"].frame
+        focus("Copper Sky", app)
+        remote.press(.select)
+        let play = app.buttons["Play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        remote.press(.select)
+        Thread.sleep(forTimeInterval: 6)
+        let resume = app.buttons["Resume"]
+        for _ in 0..<3 where !resume.exists {
+            remote.press(.menu)
+            Thread.sleep(forTimeInterval: 2)
+        }
+        XCTAssertTrue(resume.exists)
+        XCTAssertTrue(app.buttons["Start Over"].exists)
+        remote.press(.menu)
+        XCTAssertTrue(resume.waitForNonExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2)
+        // It moved up from Recently Added to the row above.
+        XCTAssertLessThan(app.buttons["Copper Sky"].frame.midY, start.minY)
+    }
+
+    func testUnplayableMovieExplainsItself() {
+        let app = launch("library")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+        let remote = XCUIRemote.shared
+        focus("Harbor Lights", app)
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["detail.title"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Can't Play This Movie"].waitForExistence(timeout: 20))
+        capture("player-error", app)
+    }
+
     func testOfflineOffersRetry() {
         let app = launch("offline")
         XCTAssertTrue(app.buttons["Try Again"].waitForExistence(timeout: 20))
@@ -44,6 +109,87 @@ final class NavigationTests: XCTestCase {
         let app = launch("empty")
         XCTAssertTrue(app.staticTexts["No Movies Yet"].waitForExistence(timeout: 20))
         capture("empty", app)
+    }
+
+    func testPasswordSignInAndSignOut() {
+        let app = launch("signin-waiting", reset: true)
+        openCodeScreen(app)
+        let remote = XCUIRemote.shared
+        let link = app.buttons["Use a Password"]
+        for _ in 0..<20 where !link.hasFocus { Thread.sleep(forTimeInterval: 0.5) }
+        remote.press(.select)
+        XCTAssertTrue(app.textFields["signin.username"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        capture("signin-password", app)
+        remote.press(.select)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("sam")
+        // The username keyboard's button says next, and opens the password keyboard.
+        pressKeyboardButton()
+        Thread.sleep(forTimeInterval: 2)
+        app.typeText("fake")
+        pressKeyboardButton()
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+
+        remote.press(.up)
+        for _ in 0..<4 { remote.press(.right) }
+        XCTAssertTrue(app.buttons["Sign Out"].waitForExistence(timeout: 10))
+        capture("settings", app)
+        remote.press(.down)
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 10))
+        // The alert starts on Cancel. Give it a moment to take focus.
+        Thread.sleep(forTimeInterval: 1)
+        remote.press(.right)
+        remote.press(.select)
+        XCTAssertTrue(app.textFields["signin.address"].waitForExistence(timeout: 10))
+    }
+
+    func testSignInSurvivesRelaunch() {
+        var app = launch("signin", reset: true)
+        openCodeScreen(app)
+        capture("signin-code", app)
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 30))
+
+        app.terminate()
+        app = launch("signin")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+    }
+
+    /// Moves to a card one press at a time. Where focus starts after launch can vary.
+    private func focus(_ title: String, _ app: XCUIApplication) {
+        let card = app.buttons[title]
+        let focused = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        for _ in 0..<15 where !card.hasFocus {
+            if focused.exists {
+                let (from, to) = (focused.frame, card.frame)
+                if from.midY < to.minY {
+                    XCUIRemote.shared.press(.down)
+                } else if from.midY > to.maxY {
+                    XCUIRemote.shared.press(.up)
+                } else {
+                    XCUIRemote.shared.press(from.midX > to.midX ? .left : .right)
+                }
+            }
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(card.hasFocus)
+    }
+
+    private func openCodeScreen(_ app: XCUIApplication) {
+        XCTAssertTrue(app.textFields["signin.address"].waitForExistence(timeout: 20))
+        capture("signin-address", app)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("media.test")
+        pressKeyboardButton()
+        XCTAssertTrue(app.staticTexts["signin.code"].waitForExistence(timeout: 10))
+    }
+
+    /// Moves past the letters, numbers, and case rows to the button at the bottom.
+    private func pressKeyboardButton() {
+        for _ in 0..<4 { XCUIRemote.shared.press(.down) }
+        XCUIRemote.shared.press(.select)
     }
 
     /// `scripts/export-screenshots.py` collects these by name.

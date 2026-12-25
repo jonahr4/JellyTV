@@ -14,7 +14,7 @@ struct SearchView: View {
             }
         }
         .searchable(text: $query, prompt: "Movies")
-        .navigationDestination(for: MediaItem.self) { MovieDetailView(item: $0) }
+        .navigationDestination(for: MediaItem.self) { MovieDetailView(item: $0, service: service) }
     }
 
     nonisolated static func matches(for query: String, in movies: [MediaItem]) -> [MediaItem] {

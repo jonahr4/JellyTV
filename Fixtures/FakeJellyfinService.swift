@@ -1,19 +1,60 @@
 import Foundation
+import Synchronization
 
 /// Stands in for a server in tests, screenshots, and simulator runs.
 struct FakeJellyfinService: JellyfinService {
     enum Mode: String {
         case library, empty, offline
+        /// Starts signed out. The code is approved after a few seconds.
+        case signIn = "signin"
+        /// Starts signed out. The code is never approved, which leaves time to use a password.
+        case waiting = "signin-waiting"
+
+        var startsSignedOut: Bool { self == .signIn || self == .waiting }
     }
 
     let mode: Mode
+    /// Positions reported since launch, in seconds, so fake progress behaves like a server's.
+    private static let positions = Mutex<[String: Double]>([:])
 
-    /// Set `JELLYTV_FAKE` to library, empty, or offline.
+    /// Set `JELLYTV_FAKE` to library, empty, offline, signin, or signin-waiting.
     static func fromEnvironment(
         _ environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> FakeJellyfinService? {
         environment["JELLYTV_FAKE"].flatMap(Mode.init).map(FakeJellyfinService.init)
     }
+
+    func server() async throws -> ServerInfo {
+        if mode == .offline { throw JellyfinError.offline }
+        return ServerInfo(name: "Living Room", version: "12.1.0")
+    }
+
+    func startQuickConnect() async throws -> QuickConnectRequest {
+        if mode == .offline { throw JellyfinError.offline }
+        return QuickConnectRequest(code: "482913", secret: String(Date.now.timeIntervalSinceReferenceDate))
+    }
+
+    func finishQuickConnect(_ request: QuickConnectRequest) async throws -> Session? {
+        if mode == .waiting { return nil }
+        guard let started = Double(request.secret) else { throw JellyfinError.codeExpired }
+        guard Date.now.timeIntervalSinceReferenceDate - started > 5 else { return nil }
+        return Self.session
+    }
+
+    /// Any password works except "wrong".
+    func signIn(username: String, password: String) async throws -> Session {
+        if mode == .offline { throw JellyfinError.offline }
+        if password == "wrong" { throw JellyfinError.wrongPassword }
+        return Self.session
+    }
+
+    func signOut() async throws {
+        if mode == .offline { throw JellyfinError.offline }
+    }
+
+    private static let session = Session(
+        server: URL(string: "http://media.test")!, userID: "fake", accessToken: "fake"
+    )
 
     func home() async throws -> HomeContent {
         let movies = try await movies()
@@ -25,11 +66,47 @@ struct FakeJellyfinService: JellyfinService {
 
     func movies() async throws -> [MediaItem] {
         switch mode {
-        case .library: Self.library
+        case .library, .signIn, .waiting: Self.library.map(Self.updated)
         case .empty: []
         case .offline: throw JellyfinError.offline
         }
     }
+
+    /// "Harbor Lights" can't be played, to show that message.
+    func playback(for itemID: String, audioTrackID: Int?, simpleAudio: Bool) async throws -> PlaybackSource {
+        if mode == .offline { throw JellyfinError.offline }
+        if itemID == "Harbor Lights" { throw JellyfinError.cannotPlay }
+        return PlaybackSource(
+            itemID: itemID, sourceID: itemID, sessionID: "fake", url: try await FakeMovie.url(), method: .directPlay,
+            audioTracks: Self.audioTracks, audioTrackID: audioTrackID ?? 1
+        )
+    }
+
+    func endJob(for source: PlaybackSource) async throws {}
+
+    func movie(_ id: String) async throws -> MediaItem {
+        guard let item = try await movies().first(where: { $0.id == id }) else { throw JellyfinError.notJellyfin }
+        return item
+    }
+
+    func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {
+        Self.positions.withLock { $0[source.itemID] = report.seconds }
+    }
+
+    /// Like Jellyfin, clears the position once a movie is nearly over.
+    private static func updated(_ item: MediaItem) -> MediaItem {
+        guard let seconds = positions.withLock({ $0[item.id] }) else { return item }
+        var item = item
+        let fraction = seconds / Double(FakeMovie.seconds)
+        item.progress = (0.01...0.9).contains(fraction) ? fraction : nil
+        item.resumeSeconds = item.progress == nil ? nil : seconds
+        return item
+    }
+
+    private static let audioTracks = [
+        AudioTrack(id: 1, name: "English - Dolby Digital+ 5.1"),
+        AudioTrack(id: 2, name: "French - AAC Stereo"),
+    ]
 
     static let library: [MediaItem] = [
         item("The Salt Road", 2024, 128, "A retired surveyor walks an abandoned trade route to find the town missing from every map she drew.", 0.42),
@@ -49,6 +126,7 @@ struct FakeJellyfinService: JellyfinService {
     private static func item(
         _ title: String, _ year: Int, _ runtime: Int, _ overview: String, _ progress: Double? = nil
     ) -> MediaItem {
-        MediaItem(id: title, title: title, year: year, runtimeMinutes: runtime, overview: overview, progress: progress)
+        MediaItem(id: title, title: title, year: year, runtimeMinutes: runtime, overview: overview, progress: progress,
+                  resumeSeconds: progress.map { $0 * Double(FakeMovie.seconds) })
     }
 }

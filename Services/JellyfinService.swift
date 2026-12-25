@@ -2,10 +2,50 @@ import Foundation
 
 /// Everything the screens need from a server. Screens never see SDK types.
 protocol JellyfinService: Sendable {
+    /// Checks that the server is there and supported. Works without signing in.
+    func server() async throws -> ServerInfo
+    /// Asks for a code that someone approves on another device.
+    func startQuickConnect() async throws -> QuickConnectRequest
+    /// Nil until the code is approved.
+    func finishQuickConnect(_ request: QuickConnectRequest) async throws -> Session?
+
+    func signIn(username: String, password: String) async throws -> Session
+    /// Ends the session on the server.
+    func signOut() async throws
+
     func home() async throws -> HomeContent
     func movies() async throws -> [MediaItem]
+    /// One movie with its current progress.
+    func movie(_ id: String) async throws -> MediaItem
+    /// `audioTrackID` picks a track from an earlier source. Nil uses Jellyfin's choice.
+    /// `simpleAudio` asks for AAC, for movies whose Dolby stream won't start.
+    func playback(for itemID: String, audioTrackID: Int?, simpleAudio: Bool) async throws -> PlaybackSource
+    /// Changes only the signed-in user's own progress.
+    func report(_ report: PlaybackReport, for source: PlaybackSource) async throws
+    /// Stops the server's repackaging or transcoding job.
+    func endJob(for source: PlaybackSource) async throws
 }
 
-enum JellyfinError: Error {
+struct ServerInfo: Equatable, Sendable {
+    let name: String
+    let version: String
+}
+
+struct QuickConnectRequest: Equatable, Sendable {
+    let code: String
+    let secret: String
+}
+
+enum JellyfinError: Error, Equatable {
+    /// Nothing answered, or the server is still starting.
     case offline
+    /// Something answered, but it isn't Jellyfin.
+    case notJellyfin
+    case unsupportedVersion(String)
+    case notSignedIn
+    case quickConnectOff
+    case codeExpired
+    case wrongPassword
+    /// The server has no way to make this file playable.
+    case cannotPlay
 }
