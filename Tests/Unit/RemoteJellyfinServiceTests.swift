@@ -56,6 +56,26 @@ struct RemoteJellyfinServiceTests {
         #expect(try await service.finishQuickConnect(request) == Session(server: url, userID: "user", accessToken: "token"))
     }
 
+    @Test func wrongPasswordIsReported() async {
+        let host = "\(UUID().uuidString.lowercased()).test"
+        StubServer.set(.status(401), for: host, path: "/Users/AuthenticateByName")
+        let service = RemoteJellyfinService(url: URL(string: "http://\(host)")!, deviceID: "test", session: .stubbed)
+        await #expect(throws: JellyfinError.wrongPassword) {
+            try await service.signIn(username: "sam", password: "nope")
+        }
+    }
+
+    @Test func revokedTokenEndsTheSession() async {
+        let host = "\(UUID().uuidString.lowercased()).test"
+        StubServer.set(.status(401), for: host, path: "/Sessions/Logout")
+        await confirmation { ended in
+            let service = RemoteJellyfinService(
+                url: URL(string: "http://\(host)")!, deviceID: "test", user: Session(server: URL(string: "http://\(host)")!, userID: "u", accessToken: "old"), session: .stubbed
+            ) { ended() }
+            await #expect(throws: JellyfinError.notSignedIn) { try await service.signOut() }
+        }
+    }
+
     @Test func quickConnectProblemsAreSpecific() async {
         let host = "\(UUID().uuidString.lowercased()).test"
         StubServer.set(.status(401), for: host, path: "/QuickConnect/Initiate")

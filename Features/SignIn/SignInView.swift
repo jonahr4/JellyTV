@@ -6,11 +6,15 @@ struct SignInView: View {
     @State private var address: String
     @State private var isChecking = false
     @State private var problem: String?
-    @State private var path: [FoundServer] = []
+    @State private var path = NavigationPath()
 
     struct FoundServer: Hashable {
         let url: URL
         let name: String
+    }
+
+    struct PasswordRoute: Hashable {
+        let server: FoundServer
     }
 
     init(model: AppModel) {
@@ -27,6 +31,7 @@ struct SignInView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("signin.address")
+                    .onSubmit { Task { await check() } }
                 Button("Continue") { Task { await check() } }
                     .disabled(isChecking || address.isEmpty)
                 // Keeps its space so the button doesn't jump when a message appears.
@@ -37,7 +42,12 @@ struct SignInView: View {
             }
             .frame(width: 900)
             .navigationDestination(for: FoundServer.self) { server in
-                QuickConnectView(serverName: server.name, service: model.service(for: server.url)) {
+                QuickConnectView(server: server, service: model.service(for: server.url)) {
+                    model.signedIn($0)
+                }
+            }
+            .navigationDestination(for: PasswordRoute.self) { route in
+                PasswordView(serverName: route.server.name, service: model.service(for: route.server.url)) {
                     model.signedIn($0)
                 }
             }
@@ -45,6 +55,7 @@ struct SignInView: View {
     }
 
     private func check() async {
+        guard !isChecking, !address.isEmpty else { return }
         guard let url = ServerAddress.url(from: address) else {
             problem = "That doesn't look like a server address."
             return
@@ -54,7 +65,7 @@ struct SignInView: View {
         defer { isChecking = false }
         do {
             let info = try await model.service(for: url).server()
-            path = [FoundServer(url: url, name: info.name)]
+            path.append(FoundServer(url: url, name: info.name))
         } catch {
             problem = Self.message(for: error)
         }

@@ -35,6 +35,14 @@ final class AppModel {
         open(session)
     }
 
+    /// Clears this Apple TV even when the server can't be told.
+    func signOut() async {
+        guard case .signedIn(let service) = phase else { return }
+        try? await service.signOut()
+        try? store.deleteSession()
+        phase = .signedOut
+    }
+
     private func open(_ session: Session) {
         lastServer = session.server
         phase = .signedIn(connect(session.server, session) { [weak self] in
@@ -57,14 +65,14 @@ extension AppModel {
             let deviceID = (try? store.deviceID()) ?? UUID().uuidString
             return AppModel(store: store) { server, session, onSessionEnded in
                 RemoteJellyfinService(
-                    url: server, deviceID: deviceID, accessToken: session?.accessToken, onSessionEnded: onSessionEnded
+                    url: server, deviceID: deviceID, user: session, onSessionEnded: onSessionEnded
                 )
             }
         }
         let store = SessionStore(service: "com.jonahrothman.jellytv.fake")
-        if environment["JELLYTV_FAKE_RESET"] != nil || fake.mode != .signIn { try? store.deleteSession() }
+        if environment["JELLYTV_FAKE_RESET"] != nil || !fake.mode.startsSignedOut { try? store.deleteSession() }
         let model = AppModel(store: store) { _, _, _ in fake }
-        if fake.mode != .signIn { model.phase = .signedIn(fake) }
+        if !fake.mode.startsSignedOut { model.phase = .signedIn(fake) }
         return model
     }
 }

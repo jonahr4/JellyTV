@@ -8,7 +8,7 @@ struct JellyTVApp: App {
         WindowGroup {
             switch model.phase {
             case .signedOut: SignInView(model: model)
-            case .signedIn(let service): RootView(service: service)
+            case .signedIn(let service): RootView(service: service) { await model.signOut() }
             }
         }
     }

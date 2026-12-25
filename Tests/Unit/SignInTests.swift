@@ -63,6 +63,16 @@ struct SignInTests {
         }
     }
 
+    @Test func signingOutWorksEvenWhenTheServerIsGone() async throws {
+        let store = SessionStore(service: "test.\(UUID().uuidString)")
+        defer { try? store.deleteSession() }
+        let model = AppModel(store: store) { _, _, _ in FakeJellyfinService(mode: .offline) }
+        model.signedIn(session)
+        await model.signOut()
+        guard case .signedOut = model.phase else { Issue.record("Expected sign-in"); return }
+        #expect(try store.session() == nil)
+    }
+
     @Test func revokedSessionReturnsToSignIn() async throws {
         let store = SessionStore(service: "test.\(UUID().uuidString)")
         defer { try? store.deleteSession() }
@@ -103,6 +113,12 @@ private final class ScriptedService: JellyfinService {
     }
 
     func server() async throws -> ServerInfo { throw JellyfinError.offline }
+    func signIn(username: String, password: String) async throws -> Session { throw JellyfinError.offline }
+    func signOut() async throws { throw JellyfinError.offline }
     func home() async throws -> HomeContent { throw JellyfinError.offline }
     func movies() async throws -> [MediaItem] { throw JellyfinError.offline }
+    func playback(for itemID: String, audioTrackID: Int?, simpleAudio: Bool) async throws -> PlaybackSource { throw JellyfinError.offline }
+    func endJob(for source: PlaybackSource) async throws {}
+    func movie(_ id: String) async throws -> MediaItem { throw JellyfinError.offline }
+    func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {}
 }
