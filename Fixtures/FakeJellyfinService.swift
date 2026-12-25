@@ -64,12 +64,14 @@ struct FakeJellyfinService: JellyfinService {
         )
     }
 
+    func userName() async throws -> String { "Sam" }
+
     func homeRows() async throws -> [HomeRow] {
         let movies = try await movies()
         guard !movies.isEmpty else { return [] }
         return [
-            HomeRow(title: "Because You Watched Night Ferry", items: Array(movies.suffix(6))),
-            HomeRow(title: "Mystery", items: Array(movies.dropFirst(2).prefix(6))),
+            HomeRow(title: "Because You Watched Night Ferry", kind: .suggestion, items: Array(movies.suffix(6))),
+            HomeRow(title: "Mystery", kind: .genre, items: Array(movies.dropFirst(2).prefix(6))),
         ]
     }
 

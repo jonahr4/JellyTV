@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HomeView: View {
     let service: any JellyfinService
+    @Environment(AppSettings.self) private var settings
     @State private var rows: [HomeRow] = []
 
     var body: some View {
@@ -18,10 +19,10 @@ struct HomeView: View {
                         if !home.continueWatching.isEmpty {
                             MediaRow(title: "Continue Watching", items: home.continueWatching, shape: .wide)
                         }
-                        if !home.recentlyAdded.isEmpty {
+                        if !home.recentlyAdded.isEmpty, settings.showsRecentlyAdded {
                             MediaRow(title: "Recently Added", items: home.recentlyAdded)
                         }
-                        ForEach(rows) { MediaRow(title: $0.title, items: $0.items) }
+                        ForEach(rows.filter(isShown)) { MediaRow(title: $0.title, items: $0.items) }
                     }
                 }
                 .scrollClipDisabled()
@@ -32,5 +33,12 @@ struct HomeView: View {
             }
         }
         .opensMoviesAndPeople(service)
+    }
+
+    private func isShown(_ row: HomeRow) -> Bool {
+        switch row.kind {
+        case .suggestion: settings.showsSuggestions
+        case .genre: settings.showsGenres
+        }
     }
 }

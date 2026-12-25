@@ -186,9 +186,14 @@ final class NavigationTests: XCTestCase {
 
         remote.press(.up)
         for _ in 0..<4 { remote.press(.right) }
-        XCTAssertTrue(app.buttons["Sign Out"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Playback"].waitForExistence(timeout: 10))
         capture("settings", app)
-        remote.press(.down)
+        let signOut = app.buttons["Sign Out"]
+        for _ in 0..<15 where !(signOut.exists && signOut.hasFocus) {
+            remote.press(.down)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        capture("settings-account", app)
         remote.press(.select)
         XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 10))
         // The alert starts on Cancel. Give it a moment to take focus.
