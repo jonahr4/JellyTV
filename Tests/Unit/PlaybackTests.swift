@@ -236,6 +236,24 @@ struct PlaybackTests {
         await model.stop()
     }
 
+    @Test @MainActor func failedQualityGoesBackToTheOriginal() async throws {
+        let service = RecordingService(brokenBelowOriginal: true)
+        let model = PlayerModel(item: FakeJellyfinService.library[3], startingAt: 20, service: service)
+        let task = Task { await model.run() }
+        for _ in 0..<200 where !(model.player.currentTime().seconds >= 21) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        model.chooseQuality(5_000_000)
+        for _ in 0..<200 where service.requestedBitrates.withLock({ $0.count }) < 3 || model.state != .playing {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(service.requestedBitrates.withLock { $0 } == [nil, 5_000_000, nil])
+        #expect(model.maxBitrate == nil)
+        #expect(model.player.currentTime().seconds >= 20.9)
+        task.cancel()
+        await model.stop()
+    }
+
     @Test func preparedStreamsListTextSubtitles() async throws {
         answer("""
         {"MediaSources":[{"Id":"m1","SupportsDirectPlay":false,
@@ -319,8 +337,10 @@ private final class RecordingService: JellyfinService {
     let requestedBitrates = Mutex<[Int?]>([])
     private let fails: Bool
     private let brokenUntilSimple: Bool
+    private let brokenBelowOriginal: Bool
 
-    init(fails: Bool = false, brokenUntilSimple: Bool = false) {
+    init(fails: Bool = false, brokenUntilSimple: Bool = false, brokenBelowOriginal: Bool = false) {
+        self.brokenBelowOriginal = brokenBelowOriginal
         self.fails = fails
         self.brokenUntilSimple = brokenUntilSimple
     }
@@ -329,7 +349,7 @@ private final class RecordingService: JellyfinService {
         requestedAudio.withLock { $0.append(choices.audioTrackID) }
         requestedSimple.withLock { $0.append(choices.simpleAudio) }
         requestedBitrates.withLock { $0.append(choices.maxBitrate) }
-        if brokenUntilSimple, !choices.simpleAudio {
+        if (brokenUntilSimple && !choices.simpleAudio) || (brokenBelowOriginal && choices.maxBitrate != nil) {
             let missing = URL(filePath: "/missing.mp4")
             return PlaybackSource(itemID: itemID, sourceID: itemID, sessionID: "s", url: missing, method: .repackaged)
         }

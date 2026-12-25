@@ -27,6 +27,7 @@
 - **Plain HTTP is allowed.** The app connects straight to the server over a private network, so `App/Info.plist` sets `NSAllowsArbitraryLoads`. In the tvOS 27.2 simulator, `NSAllowsLocalNetworking` alone did not allow the connection. A narrower exception would put server details in this public repo. The tradeoff is that Apple's HTTPS requirement is off for every address, so the app should only contact the server typed in at sign-in. App Store review would ask for a justification.
 - **Signing uses a local file.** `make device` reads the Apple team ID from `.env.local`, which git ignores, and passes it to Xcode. The project stays unsigned, so the simulator and GitHub builds need no account.
 - **Home rows are put together in the app.** Jellyfin suggests rows from what was watched. The app mixes in genres, most watched first, and drops small rows and movies that just appeared in a row above. It reads the whole movie list to do this, which is fine for one person's library.
+- **Quality choices only go down, and not for HDR.** Anything below Original makes the server re-encode the video. HDR colors would be wrong without tone mapping, and the app can't tell whether it is on. If a lower quality fails, the app returns to Original at the same place.
 
 ## Open
 - Which GitHub identity opens PRs
