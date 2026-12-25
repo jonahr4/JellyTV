@@ -172,6 +172,11 @@ final class PlayerModel {
             case .status(.failed), .brokeOff:
                 let code = (playerItem.error as NSError?).map { "\($0.domain) \($0.code)" } ?? "unknown"
                 Self.log.error("Player failed: \(code, privacy: .public)")
+                // The server couldn't re-encode it, so go back to what worked.
+                if choices.maxBitrate != nil {
+                    choices.maxBitrate = nil
+                    return .switchStream
+                }
                 if canReconnect { return .reconnect }
                 // Jellyfin can send an empty first piece when it copies Dolby audio. AAC avoids that.
                 if !hasStarted, !choices.simpleAudio, source?.method != .directPlay {
