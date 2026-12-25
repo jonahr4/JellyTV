@@ -1,9 +1,19 @@
 import SwiftUI
 
 struct MovieDetailView: View {
-    let item: MediaItem
     let service: any JellyfinService
-    @State private var isPlaying = false
+    @State private var item: MediaItem
+    @State private var playback: Playback?
+
+    private struct Playback: Identifiable {
+        let id = UUID()
+        let start: Double?
+    }
+
+    init(item: MediaItem, service: any JellyfinService) {
+        self.service = service
+        _item = State(initialValue: item)
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 80) {
@@ -16,14 +26,25 @@ struct MovieDetailView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Text(item.overview).font(.body)
-                Button(item.progress == nil ? "Play" : "Resume", systemImage: "play.fill") {
-                    isPlaying = true
+                HStack(spacing: 32) {
+                    Button(item.resumeSeconds == nil ? "Play" : "Resume", systemImage: "play.fill") {
+                        playback = Playback(start: item.resumeSeconds)
+                    }
+                    if item.resumeSeconds != nil {
+                        Button("Start Over", systemImage: "arrow.counterclockwise") {
+                            playback = Playback(start: nil)
+                        }
+                    }
                 }
                 .padding(.top, 24)
             }
             .frame(maxWidth: 900, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .fullScreenCover(isPresented: $isPlaying) { PlayerView(item: item, service: service) }
+        .fullScreenCover(item: $playback) { playback in
+            PlayerView(item: item, startingAt: playback.start, service: service) {
+                if let updated = try? await service.movie(item.id) { item = updated }
+            }
+        }
     }
 }

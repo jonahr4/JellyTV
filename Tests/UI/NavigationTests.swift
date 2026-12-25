@@ -60,6 +60,32 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(resume.hasFocus)
     }
 
+    func testWatchedMovieJoinsContinueWatching() {
+        let app = launch("library")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+        let remote = XCUIRemote.shared
+        let start = app.buttons["Copper Sky"].frame
+        focus("Copper Sky", app)
+        remote.press(.select)
+        let play = app.buttons["Play"]
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        remote.press(.select)
+        Thread.sleep(forTimeInterval: 6)
+        let resume = app.buttons["Resume"]
+        for _ in 0..<3 where !resume.exists {
+            remote.press(.menu)
+            Thread.sleep(forTimeInterval: 2)
+        }
+        XCTAssertTrue(resume.exists)
+        XCTAssertTrue(app.buttons["Start Over"].exists)
+        remote.press(.menu)
+        XCTAssertTrue(resume.waitForNonExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2)
+        // It moved up from Recently Added to the row above.
+        XCTAssertLessThan(app.buttons["Copper Sky"].frame.midY, start.minY)
+    }
+
     func testUnplayableMovieExplainsItself() {
         let app = launch("library")
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
