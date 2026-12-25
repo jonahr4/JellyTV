@@ -11,12 +11,14 @@ final class PlayerModel {
     }
 
     private enum Event: Sendable {
-        case status(AVPlayerItem.Status), moved, ended, brokeOff, audioChosen
+        case status(AVPlayerItem.Status), moved, ended, brokeOff, choiceMade
     }
 
     private(set) var state = State.loading
     private(set) var audioTracks: [AudioTrack] = []
     private(set) var audioTrackID: Int?
+    private(set) var lowerBitrates: [Int] = []
+    var maxBitrate: Int? { choices.maxBitrate }
     let player = AVPlayer()
 
     private let item: MediaItem
@@ -25,10 +27,11 @@ final class PlayerModel {
     private let playlists = StreamPlaylists()
     private var start: Double?
     private var source: PlaybackSource?
-    private var chosenAudio: Int?
-    private var simpleAudio = false
+    private var choices: PlaybackChoices
     @ObservationIgnored private var send: ((Event) -> Void)?
     private var hasStarted = false
+    /// Turns subtitles on once the server has them. Nil again when that is done.
+    @ObservationIgnored private var subtitles: Task<Void, Never>?
     /// The last good position. The player forgets it after a failure.
     private var position: Double
     private var reconnects = 0
@@ -37,14 +40,17 @@ final class PlayerModel {
     private static let log = Logger(subsystem: "com.jonahrothman.jellytv", category: "playback")
 
     init(
-        item: MediaItem, startingAt start: Double? = nil, service: any JellyfinService,
-        reportInterval: Duration = .seconds(10)
+        item: MediaItem, startingAt start: Double? = nil, choices: PlaybackChoices = PlaybackChoices(),
+        service: any JellyfinService, reportInterval: Duration = .seconds(10)
     ) {
         self.item = item
         self.start = start
+        self.choices = choices
         self.service = service
         self.reportInterval = reportInterval
         position = start ?? 0
+        // Otherwise the player can wait a long time for subtitles before it starts. See `showSubtitles`.
+        player.appliesMediaSelectionCriteriaAutomatically = false
     }
 
     /// Runs until the movie ends, fails, or the task is cancelled.
@@ -67,8 +73,15 @@ final class PlayerModel {
     /// The server sends one audio track at a time, so switching asks for a new stream.
     func chooseAudio(_ id: Int) {
         guard id != audioTrackID, state == .playing else { return }
-        chosenAudio = id
-        send?(.audioChosen)
+        choices.audioTrackID = id
+        send?(.choiceMade)
+    }
+
+    /// Nil goes back to the original. The server prepares each bitrate separately, so this asks for a new stream too.
+    func chooseQuality(_ bitrate: Int?) {
+        guard bitrate != choices.maxBitrate, state == .playing else { return }
+        choices.maxBitrate = bitrate
+        send?(.choiceMade)
     }
 
     /// Call when the player closes. Returns once the server has the final position.
@@ -80,15 +93,16 @@ final class PlayerModel {
     }
 
     private enum Outcome {
-        case done, reconnect, switchAudio, simplifyAudio
+        case done, reconnect, switchStream, simplifyAudio
     }
 
     private func playOnce() async -> Outcome {
         do {
-            let source = try await service.playback(for: item.id, audioTrackID: chosenAudio, simpleAudio: simpleAudio)
+            let source = try await service.playback(for: item.id, choices: choices)
             self.source = source
             audioTracks = source.audioTracks
             audioTrackID = source.audioTrackID
+            lowerBitrates = source.lowerBitrates
             hasStarted = false
             // Closed while the server was getting ready. stop() already ran, so end the job here.
             guard !Task.isCancelled else {
@@ -140,6 +154,8 @@ final class PlayerModel {
         }
         defer {
             send = nil
+            subtitles?.cancel()
+            subtitles = nil
             status.invalidate()
             paused.invalidate()
             tokens.forEach(center.removeObserver)
@@ -151,20 +167,25 @@ final class PlayerModel {
                 if let start, start > 0 {
                     await player.seek(to: CMTime(seconds: start, preferredTimescale: 600))
                 }
-                guard !Task.isCancelled else { return .done }
                 state = .playing
                 hasStarted = true
                 report(.started)
                 player.play()
+                subtitles = Task { await showSubtitles(in: playerItem) }
             case .moved:
                 if hasStarted { report(.progress) }
             case .status(.failed), .brokeOff:
                 let code = (playerItem.error as NSError?).map { "\($0.domain) \($0.code)" } ?? "unknown"
                 Self.log.error("Player failed: \(code, privacy: .public)")
+                // The server couldn't re-encode it, so go back to what worked.
+                if choices.maxBitrate != nil {
+                    choices.maxBitrate = nil
+                    return .switchStream
+                }
                 if canReconnect { return .reconnect }
                 // Jellyfin can send an empty first piece when it copies Dolby audio. AAC avoids that.
-                if !hasStarted, !simpleAudio, source?.method != .directPlay {
-                    simpleAudio = true
+                if !hasStarted, !choices.simpleAudio, source?.method != .directPlay {
+                    choices.simpleAudio = true
                     return .simplifyAudio
                 }
                 state = .failed("Something went wrong while playing this movie.")
@@ -172,15 +193,43 @@ final class PlayerModel {
             case .ended:
                 state = .finished
                 return .done
-            case .audioChosen:
+            case .choiceMade:
                 notePosition()
                 player.pause()
-                return .switchAudio
+                await rememberSubtitles(in: playerItem)
+                return .switchStream
             case .status:
                 continue
             }
         }
         return .done
+    }
+
+    /// The movie is already playing by now, so slow subtitles don't hold it up.
+    private func showSubtitles(in playerItem: AVPlayerItem) async {
+        defer { if !Task.isCancelled { subtitles = nil } }
+        guard choices.subtitles != .off,
+              let group = try? await playerItem.asset.loadMediaSelectionGroup(for: .legible) else { return }
+        var index: Int?
+        if case .track(let chosen) = choices.subtitles { index = chosen }
+        if source?.method != .directPlay { await playlists.prepareSubtitles(index ?? 0) }
+        // Someone may have used the player's own menu while this waited.
+        guard !Task.isCancelled, playerItem.currentMediaSelection.selectedMediaOption(in: group) == nil else { return }
+        if let index {
+            if group.options.indices.contains(index) { playerItem.select(group.options[index], in: group) }
+        } else {
+            // Without a choice, the Apple TV's own subtitle settings decide.
+            playerItem.selectMediaOptionAutomatically(in: group)
+        }
+    }
+
+    /// Carries what was picked in the player's own menu over to the next stream.
+    private func rememberSubtitles(in playerItem: AVPlayerItem) async {
+        // Still waiting for them, so what the player shows isn't what was chosen.
+        guard subtitles == nil else { return }
+        guard let group = try? await playerItem.asset.loadMediaSelectionGroup(for: .legible) else { return }
+        let selected = playerItem.currentMediaSelection.selectedMediaOption(in: group)
+        choices.subtitles = selected.flatMap(group.options.firstIndex).map { .track($0) } ?? .off
     }
 
     /// Also keeps the server from ending the job while the movie is paused.

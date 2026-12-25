@@ -11,6 +11,14 @@ struct MediaItem: Identifiable, Hashable, Sendable {
     var progress: Double?
     /// Where to resume. Nil when playback hasn't started.
     var resumeSeconds: Double?
+    /// Nil when the server has none.
+    var poster: ItemImage?
+    /// A still or a title card, for wide cards.
+    var wideImage: ItemImage?
+    /// Fills the screen behind a movie's page.
+    var backdrop: ItemImage?
+    /// The movie's name in its own lettering.
+    var logo: ItemImage?
 
     var runtimeText: String? {
         guard let runtimeMinutes else { return nil }

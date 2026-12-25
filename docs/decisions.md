@@ -5,7 +5,8 @@
 - **XcodeGen.** `project.yml` is the source of truth and the Xcode project is not committed.
 - **Jellyfin SDK.** `jellyfin-sdk-swift` is pinned to 3.3.0, which was generated for Jellyfin 12.1. It is MPL-2.0 and used unmodified. `Get`, which it already uses, is listed too so the app can read its status code errors. Packages they bring in are not pinned, because the lock file lives in the generated project.
 - **Jellyfin 12.1 is the oldest supported server.** Newer versions are allowed so a server update doesn't lock the app out.
-- **Fake artwork is drawn in code.** This avoids licensing questions and downloads.
+- **Fake artwork is drawn in code.** This avoids licensing questions and downloads. Real movies without artwork use it too.
+- **Artwork is cached on the Apple TV.** Each picture is asked for at the size it is shown and kept until the server's tag for it changes, so there is nothing to refresh. Jellyfin serves pictures without a token, so none is saved with them. A small loader replaces SwiftUI's own, which reloads pictures as rows scroll.
 - **Dedicated simulator named "JellyTV Test".** Keeps this project from disturbing other simulators.
 - **Apple's own player.** Movies open in AVKit's standard tvOS player. Jellyfin gets an exact list of what Apple TV 4K can open and picks direct play when it can. The method used goes to the log, not the screen.
 - **MKV plays through HLS.** Jellyfin repackages the file and copies the video as it is. Audio the Apple TV can't use, such as DTS, becomes another track or Dolby Digital Plus 5.1.
@@ -25,6 +26,9 @@
 - **Private notes stay local.** `docs/private/` and design reference images are ignored by git.
 - **Plain HTTP is allowed.** The app connects straight to the server over a private network, so `App/Info.plist` sets `NSAllowsArbitraryLoads`. In the tvOS 27.2 simulator, `NSAllowsLocalNetworking` alone did not allow the connection. A narrower exception would put server details in this public repo. The tradeoff is that Apple's HTTPS requirement is off for every address, so the app should only contact the server typed in at sign-in. App Store review would ask for a justification.
 - **Signing uses a local file.** `make device` reads the Apple team ID from `.env.local`, which git ignores, and passes it to Xcode. The project stays unsigned, so the simulator and GitHub builds need no account.
+- **Home rows are put together in the app.** Jellyfin suggests rows from what was watched. The app mixes in genres, most watched first, and drops small rows and movies that just appeared in a row above. It reads the whole movie list to do this, which is fine for one person's library.
+- **Quality choices only go down, and not for HDR.** Anything below Original makes the server re-encode the video. HDR colors would be wrong without tone mapping, and the app can't tell whether it is on. If a lower quality fails, the app returns to Original at the same place.
+- **Movies start before their subtitles are ready.** The first time, Jellyfin reads the whole MKV to pull out its subtitles. One movie waited 65 seconds for that. The app starts the movie without them, asks the server to prepare them, and turns them on when they arrive.
 
 ## Open
 - Which GitHub identity opens PRs

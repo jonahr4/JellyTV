@@ -64,6 +64,17 @@ struct FakeJellyfinService: JellyfinService {
         )
     }
 
+    func userName() async throws -> String { "Sam" }
+
+    func homeRows() async throws -> [HomeRow] {
+        let movies = try await movies()
+        guard !movies.isEmpty else { return [] }
+        return [
+            HomeRow(title: "Because You Watched Night Ferry", kind: .suggestion, items: Array(movies.suffix(6))),
+            HomeRow(title: "Mystery", kind: .genre, items: Array(movies.dropFirst(2).prefix(6))),
+        ]
+    }
+
     func movies() async throws -> [MediaItem] {
         switch mode {
         case .library, .signIn, .waiting: Self.library.map(Self.updated)
@@ -73,21 +84,35 @@ struct FakeJellyfinService: JellyfinService {
     }
 
     /// "Harbor Lights" can't be played, to show that message.
-    func playback(for itemID: String, audioTrackID: Int?, simpleAudio: Bool) async throws -> PlaybackSource {
+    func playback(for itemID: String, choices: PlaybackChoices) async throws -> PlaybackSource {
         if mode == .offline { throw JellyfinError.offline }
         if itemID == "Harbor Lights" { throw JellyfinError.cannotPlay }
         return PlaybackSource(
             itemID: itemID, sourceID: itemID, sessionID: "fake", url: try await FakeMovie.url(), method: .directPlay,
-            audioTracks: Self.audioTracks, audioTrackID: audioTrackID ?? 1
+            audioTracks: Self.audioTracks, audioTrackID: choices.audioTrackID ?? 1, lowerBitrates: [10_000_000, 5_000_000]
         )
     }
 
     func endJob(for source: PlaybackSource) async throws {}
 
-    func movie(_ id: String) async throws -> MediaItem {
+    func details(_ id: String) async throws -> MovieDetails {
         guard let item = try await movies().first(where: { $0.id == id }) else { throw JellyfinError.notJellyfin }
-        return item
+        return MovieDetails(
+            item: item, rating: "PG-13", genres: ["Drama", "Mystery"],
+            versions: Self.versions(id), cast: Self.cast
+        )
     }
+
+    func related(to id: String) async throws -> [MediaItem] {
+        try await movies().filter { $0.id != id }.suffix(8)
+    }
+
+    func movies(with person: CastMember) async throws -> [MediaItem] {
+        try await Array(movies().prefix(3))
+    }
+
+    private static let cast = [("Ada Fenwick", "Mara"), ("Tomas Reyl", "The Surveyor"), ("Ines Okafor", nil), ("Leo Brandt", "Captain")]
+        .map { CastMember(id: $0.0, name: $0.0, role: $0.1) }
 
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {
         Self.positions.withLock { $0[source.itemID] = report.seconds }
@@ -101,6 +126,17 @@ struct FakeJellyfinService: JellyfinService {
         item.progress = (0.01...0.9).contains(fraction) ? fraction : nil
         item.resumeSeconds = item.progress == nil ? nil : seconds
         return item
+    }
+
+    private static func versions(_ id: String) -> [MovieVersion] {
+        let subtitles = [SubtitleTrack(id: 3, name: "English", language: "eng"), SubtitleTrack(id: 4, name: "French", language: "fre")]
+        return [
+            MovieVersion(
+                id: id, name: "4K Dolby Vision", dynamicRange: .dolbyVision, audioTracks: audioTracks, defaultAudioID: 1,
+                subtitles: subtitles
+            ),
+            MovieVersion(id: id + "-hd", name: "1080p", audioTracks: [audioTracks[0]], defaultAudioID: 1, subtitles: subtitles),
+        ]
     }
 
     private static let audioTracks = [

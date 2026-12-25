@@ -15,6 +15,10 @@ struct MediaCard: View {
                                 .tint(.white)
                                 .padding(.horizontal, 24)
                                 .padding(.bottom, 14)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 60)
+                                // Keeps the bar visible over bright artwork.
+                                .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
                         }
                     }
             }

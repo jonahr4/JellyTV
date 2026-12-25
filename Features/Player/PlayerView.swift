@@ -9,11 +9,11 @@ struct PlayerView: View {
     private let onClosed: () async -> Void
 
     init(
-        item: MediaItem, startingAt seconds: Double?, service: any JellyfinService,
+        item: MediaItem, startingAt seconds: Double?, choices: PlaybackChoices, service: any JellyfinService,
         onClosed: @escaping () async -> Void
     ) {
         self.onClosed = onClosed
-        _model = State(initialValue: PlayerModel(item: item, startingAt: seconds, service: service))
+        _model = State(initialValue: PlayerModel(item: item, startingAt: seconds, choices: choices, service: service))
     }
 
     var body: some View {
@@ -25,7 +25,8 @@ struct PlayerView: View {
             case .playing, .finished:
                 SystemPlayer(
                     player: model.player, audioTracks: model.audioTracks, audioTrackID: model.audioTrackID,
-                    chooseAudio: model.chooseAudio
+                    chooseAudio: model.chooseAudio, lowerBitrates: model.lowerBitrates, maxBitrate: model.maxBitrate,
+                    chooseQuality: model.chooseQuality
                 )
             case .failed(let reason):
                 ContentUnavailableView {
@@ -56,6 +57,9 @@ private struct SystemPlayer: UIViewControllerRepresentable {
     let audioTracks: [AudioTrack]
     let audioTrackID: Int?
     let chooseAudio: (Int) -> Void
+    let lowerBitrates: [Int]
+    let maxBitrate: Int?
+    let chooseQuality: (Int?) -> Void
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
@@ -64,18 +68,27 @@ private struct SystemPlayer: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+        var menus: [UIMenu] = []
         // Subtitles, and audio inside directly played files, are already in the player's own menu.
-        guard audioTracks.count > 1 else {
-            controller.transportBarCustomMenuItems = []
-            return
-        }
-        controller.transportBarCustomMenuItems = [
-            UIMenu(
+        if audioTracks.count > 1 {
+            menus.append(UIMenu(
                 title: "Audio Track", image: UIImage(systemName: "speaker.wave.2"), options: .singleSelection,
                 children: audioTracks.map { track in
                     UIAction(title: track.name, state: track.id == audioTrackID ? .on : .off) { _ in chooseAudio(track.id) }
                 }
-            ),
-        ]
+            ))
+        }
+        if !lowerBitrates.isEmpty {
+            let choices = [nil] + lowerBitrates.map(Optional.some)
+            menus.append(UIMenu(
+                title: "Quality", image: UIImage(systemName: "slider.horizontal.3"), options: .singleSelection,
+                children: choices.map { bitrate in
+                    UIAction(title: StreamingQuality.name(bitrate), state: bitrate == maxBitrate ? .on : .off) { _ in
+                        chooseQuality(bitrate)
+                    }
+                }
+            ))
+        }
+        controller.transportBarCustomMenuItems = menus
     }
 }

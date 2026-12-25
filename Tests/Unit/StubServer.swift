@@ -3,6 +3,7 @@ import Synchronization
 
 enum Reply: Sendable {
     case json(String)
+    case data(Data)
     case status(Int)
     case failure(URLError.Code)
 
@@ -48,17 +49,18 @@ final class StubServer: URLProtocol {
         guard let url = request.url, let client else { return }
         if let body = Self.read(request) { Self.bodies.withLock { $0[(url.host() ?? "") + url.path()] = body } }
         let reply = Self.replies.withLock { $0[(url.host() ?? "") + url.path()] } ?? .status(404)
-        let status: Int, body: String
+        let status: Int, body: Data
         switch reply {
-        case .json(let text): (status, body) = (200, text)
-        case .status(let code): (status, body) = (code, "")
+        case .json(let text): (status, body) = (200, Data(text.utf8))
+        case .data(let data): (status, body) = (200, data)
+        case .status(let code): (status, body) = (code, Data())
         case .failure(let code):
             client.urlProtocol(self, didFailWithError: URLError(code))
             return
         }
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
         client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client.urlProtocol(self, didLoad: Data(body.utf8))
+        client.urlProtocol(self, didLoad: body)
         client.urlProtocolDidFinishLoading(self)
     }
 }
