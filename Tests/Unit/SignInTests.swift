@@ -118,8 +118,6 @@ private final class ScriptedService: JellyfinService {
     func home() async throws -> HomeContent { throw JellyfinError.offline }
     func homeRows() async throws -> [HomeRow] { [] }
     func userName() async throws -> String { "" }
-    func requestService(at server: URL) -> any RequestService { FakeRequestService() }
-    var suggestedRequestsAddress: String { "" }
     func movies() async throws -> [MediaItem] { throw JellyfinError.offline }
     func playback(for itemID: String, choices: PlaybackChoices) async throws -> PlaybackSource { throw JellyfinError.offline }
     func endJob(for source: PlaybackSource) async throws {}

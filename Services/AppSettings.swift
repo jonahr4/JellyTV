@@ -18,14 +18,10 @@ final class AppSettings {
     var showsSuggestions: Bool { didSet { store.set(showsSuggestions, forKey: "showsSuggestions") } }
     var showsGenres: Bool { didSet { store.set(showsGenres, forKey: "showsGenres") } }
 
-    /// Where to request movies. Nil hides the Requests tab.
-    var requestsServer: URL? { didSet { store.set(requestsServer?.absoluteString, forKey: "requestsServer") } }
-
     @ObservationIgnored private let store: UserDefaults
 
     init(store: UserDefaults = .standard) {
         self.store = store
-        requestsServer = store.string(forKey: "requestsServer").flatMap(URL.init)
         maxBitrate = store.object(forKey: "maxBitrate") as? Int
         audioLanguage = store.string(forKey: "audioLanguage")
         subtitleMode = store.string(forKey: "subtitleMode").flatMap(SubtitleMode.init) ?? .automatic
