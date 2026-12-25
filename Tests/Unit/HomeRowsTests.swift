@@ -25,7 +25,7 @@ struct HomeRowsTests {
 
     @Test func suggestionsMixWithGenresAndNearbyRowsDontRepeat() {
         let drama = many("d", 8, ["Drama"])
-        let suggested = HomeRow(title: "Because You Watched X", items: drama.prefix(5).map(\.item))
+        let suggested = HomeRow(title: "Because You Watched X", kind: .suggestion, items: drama.prefix(5).map(\.item))
         let rows = HomeRows.build(suggestions: [suggested], movies: drama + many("c", 6, ["Comedy"]))
         // Drama has only three movies left after the row above it.
         #expect(rows.map(\.title) == ["Because You Watched X", "Comedy"])

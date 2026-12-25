@@ -16,7 +16,7 @@ struct RootView: View {
                 NavigationStack { SearchView(service: service) }
             }
             Tab("Settings", systemImage: "gearshape") {
-                SettingsView(service: service, signOut: signOut)
+                NavigationStack { SettingsView(service: service, signOut: signOut) }
             }
         }
     }

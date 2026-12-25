@@ -5,6 +5,8 @@ struct ChoiceMenus: View {
     let versions: [MovieVersion]
     let version: MovieVersion
     @Binding var choices: PlaybackChoices
+    /// With Settings filled in, so the menus show what will really play.
+    let resolved: PlaybackChoices
 
     var body: some View {
         if versions.count > 1 {
@@ -41,14 +43,11 @@ struct ChoiceMenus: View {
     }
 
     private var audioID: Binding<Int?> {
-        Binding { choices.audioTrackID ?? version.defaultAudioID } set: { id in
-            // The file's own default can still play directly.
-            choices.audioTrackID = id == version.defaultAudioID ? nil : id
-        }
+        Binding { resolved.audioTrackID ?? version.defaultAudioID } set: { choices.audioTrackID = $0 }
     }
 
     private var subtitles: Binding<PlaybackChoices.Subtitles?> {
-        Binding { choices.subtitles } set: { choices.subtitles = $0 }
+        Binding { resolved.subtitles } set: { choices.subtitles = $0 }
     }
 
     private var subtitleOptions: [(value: PlaybackChoices.Subtitles?, name: String)] {

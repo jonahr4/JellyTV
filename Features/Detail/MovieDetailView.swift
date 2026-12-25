@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MovieDetailView: View {
     let service: any JellyfinService
+    @Environment(AppSettings.self) private var settings
     /// Starts with what the card knew, so the page opens right away.
     @State private var details: MovieDetails
     @State private var playback: Playback?
@@ -32,11 +33,9 @@ struct MovieDetailView: View {
         details.versions.first { $0.id == choices.versionID } ?? details.versions.first
     }
 
-    /// Names the version on screen. Jellyfin's own pick can be a different file.
+    /// Names the version on screen, since Jellyfin's own pick can be a different file, and fills in from Settings.
     private var resolvedChoices: PlaybackChoices {
-        var choices = choices
-        choices.versionID = version?.id
-        return choices
+        version.map { settings.applied(to: choices, for: $0) } ?? choices
     }
 
     var body: some View {
@@ -104,7 +103,7 @@ struct MovieDetailView: View {
                     }
                     .focused($focus, equals: .startOver)
                 }
-                if let version { ChoiceMenus(versions: details.versions, version: version, choices: $choices) }
+                if let version { ChoiceMenus(versions: details.versions, version: version, choices: $choices, resolved: resolvedChoices) }
             }
             .padding(.top, 12)
             // Coming from above or below lands on Play, not on whichever button is closest.

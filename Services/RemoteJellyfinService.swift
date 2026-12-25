@@ -72,6 +72,10 @@ struct RemoteJellyfinService: JellyfinService {
         )
     }
 
+    func userName() async throws -> String {
+        try await send(Paths.getCurrentUser).name ?? ""
+    }
+
     /// The SDK's own sign-out needs an administrator, so this uses the regular one.
     func signOut() async throws {
         try await perform { _ = try await client.send(Paths.reportSessionEnded) }
@@ -98,7 +102,7 @@ struct RemoteJellyfinService: JellyfinService {
         // Genres still work when the server can't recommend anything.
         let suggestions = ((try? await recommended) ?? []).compactMap { row -> HomeRow? in
             guard let title = row.title else { return nil }
-            return HomeRow(title: title, items: (row.items ?? []).compactMap { MediaItem($0, server: url) })
+            return HomeRow(title: title, kind: .suggestion, items: (row.items ?? []).compactMap { MediaItem($0, server: url) })
         }
         let movies = try await library.compactMap { movie in
             MediaItem(movie, server: url).map { item in
