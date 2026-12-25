@@ -372,5 +372,6 @@ private final class RecordingService: JellyfinService {
     func signOut() async throws {}
     func home() async throws -> HomeContent { throw JellyfinError.offline }
     func homeRows() async throws -> [HomeRow] { [] }
+    func userName() async throws -> String { "" }
     func movies() async throws -> [MediaItem] { [] }
 }

@@ -10,6 +10,8 @@ protocol JellyfinService: Sendable {
     func finishQuickConnect(_ request: QuickConnectRequest) async throws -> Session?
 
     func signIn(username: String, password: String) async throws -> Session
+    /// Who is signed in.
+    func userName() async throws -> String
     /// Ends the session on the server.
     func signOut() async throws
 
