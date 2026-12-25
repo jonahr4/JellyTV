@@ -7,7 +7,7 @@
 - **Jellyfin 12.1 is the oldest supported server.** Newer versions are allowed so a server update doesn't lock the app out.
 - **Fake artwork is drawn in code.** This avoids licensing questions and downloads.
 - **Dedicated simulator named "JellyTV Test".** Keeps this project from disturbing other simulators.
-- **Apple's own player.** Movies open in AVKit's standard tvOS player. Jellyfin gets an exact list of what Apple TV 4K can open and picks direct play when it can. The player shows which method was used, to make testing easier.
+- **Apple's own player.** Movies open in AVKit's standard tvOS player. Jellyfin gets an exact list of what Apple TV 4K can open and picks direct play when it can. The method used goes to the log, not the screen.
 - **MKV plays through HLS.** Jellyfin repackages the file and copies the video as it is. Audio the Apple TV can't use, such as DTS, becomes another track or Dolby Digital Plus 5.1.
 - **Progress goes to Jellyfin every 10 seconds,** and on start, pause, seek, and stop. Every report has a position, because Jellyfin marks a movie watched when a stop doesn't. Jellyfin decides when a movie counts as watched.
 - **Audio menu.** Jellyfin puts one audio track in a prepared stream, so the player gets an extra menu that asks for another and keeps the position. Directly played files use the player's own menu.

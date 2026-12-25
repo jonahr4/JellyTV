@@ -100,7 +100,7 @@ final class PlayerModel {
             Self.prepareAudio()
             let asset = source.method == .directPlay ? AVURLAsset(url: source.url) : playlists.asset(for: source.url)
             let playerItem = AVPlayerItem(asset: asset)
-            playerItem.externalMetadata = metadata(for: source)
+            playerItem.externalMetadata = metadata
             player.replaceCurrentItem(with: playerItem)
             let reporting = Task { await reportRegularly() }
             defer { reporting.cancel() }
@@ -225,10 +225,9 @@ final class PlayerModel {
     }
 
     /// Shown in the player's own info panel.
-    private func metadata(for source: PlaybackSource) -> [AVMetadataItem] {
+    private var metadata: [AVMetadataItem] {
         [
             (AVMetadataIdentifier.commonIdentifierTitle, item.title),
-            (.iTunesMetadataTrackSubTitle, source.method.rawValue),
             (.commonIdentifierDescription, item.overview),
         ].map { identifier, value in
             let entry = AVMutableMetadataItem()
