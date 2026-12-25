@@ -176,11 +176,11 @@ final class NavigationTests: XCTestCase {
         capture("signin-password", app)
         remote.press(.select)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-        app.typeText("sam")
+        type("sam", app)
         // The username keyboard's button says next, and opens the password keyboard.
         pressKeyboardButton()
         Thread.sleep(forTimeInterval: 2)
-        app.typeText("fake")
+        type("fake", app)
         pressKeyboardButton()
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
 
@@ -234,9 +234,15 @@ final class NavigationTests: XCTestCase {
         capture("signin-address", app)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-        app.typeText("media.test")
+        type("media.test", app)
         pressKeyboardButton()
         XCTAssertTrue(app.staticTexts["signin.code"].waitForExistence(timeout: 10))
+    }
+
+    /// A slow machine shows the keyboard before it is ready, and loses what is typed.
+    private func type(_ text: String, _ app: XCUIApplication) {
+        Thread.sleep(forTimeInterval: 2)
+        app.typeText(text)
     }
 
     /// Moves past the letters, numbers, and case rows to the button at the bottom.
