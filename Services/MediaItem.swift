@@ -9,6 +9,8 @@ struct MediaItem: Identifiable, Hashable, Sendable {
     let overview: String
     /// Fraction watched, from 0 to 1. Nil when playback hasn't started.
     var progress: Double?
+    /// Where to resume. Nil when playback hasn't started.
+    var resumeSeconds: Double?
 
     var runtimeText: String? {
         guard let runtimeMinutes else { return nil }

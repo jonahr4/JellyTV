@@ -15,6 +15,15 @@ protocol JellyfinService: Sendable {
 
     func home() async throws -> HomeContent
     func movies() async throws -> [MediaItem]
+    /// One movie with its current progress.
+    func movie(_ id: String) async throws -> MediaItem
+    /// `audioTrackID` picks a track from an earlier source. Nil uses Jellyfin's choice.
+    /// `simpleAudio` asks for AAC, for movies whose Dolby stream won't start.
+    func playback(for itemID: String, audioTrackID: Int?, simpleAudio: Bool) async throws -> PlaybackSource
+    /// Changes only the signed-in user's own progress.
+    func report(_ report: PlaybackReport, for source: PlaybackSource) async throws
+    /// Stops the server's repackaging or transcoding job.
+    func endJob(for source: PlaybackSource) async throws
 }
 
 struct ServerInfo: Equatable, Sendable {
@@ -37,4 +46,6 @@ enum JellyfinError: Error, Equatable {
     case quickConnectOff
     case codeExpired
     case wrongPassword
+    /// The server has no way to make this file playable.
+    case cannotPlay
 }

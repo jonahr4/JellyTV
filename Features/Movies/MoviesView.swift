@@ -5,7 +5,7 @@ struct MoviesView: View {
 
     var body: some View {
         LoadedView({ try await service.movies() }) { MovieGrid(items: $0) }
-            .navigationDestination(for: MediaItem.self) { MovieDetailView(item: $0) }
+            .navigationDestination(for: MediaItem.self) { MovieDetailView(item: $0, service: service) }
     }
 }
 
