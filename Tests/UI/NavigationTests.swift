@@ -20,8 +20,9 @@ final class NavigationTests: XCTestCase {
 
         let focused = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
         XCTAssertTrue(focused.waitForExistence(timeout: 5))
-        let title = focused.label
         capture("home-focused", app)
+        // Read after the capture's pause. Focus can still be moving before it.
+        let title = focused.label
         remote.press(.select)
 
         let heading = app.staticTexts["detail.title"]

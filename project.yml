@@ -10,11 +10,22 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     GENERATE_INFOPLIST_FILE: YES
+packages:
+  JellyfinAPI:
+    url: https://github.com/jellyfin/jellyfin-sdk-swift
+    exactVersion: 3.3.0
+  # Already used by JellyfinAPI. Listed so its error type can be imported.
+  Get:
+    url: https://github.com/kean/Get
+    from: 2.1.6
 targets:
   JellyTV:
     type: application
     platform: tvOS
     sources: [App, Features, Services, DesignSystem, Fixtures]
+    dependencies:
+      - package: JellyfinAPI
+      - package: Get
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jonahrothman.jellytv
