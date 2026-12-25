@@ -72,6 +72,10 @@ struct RemoteJellyfinService: JellyfinService {
         )
     }
 
+    func userName() async throws -> String {
+        try await send(Paths.getCurrentUser).name ?? ""
+    }
+
     /// The SDK's own sign-out needs an administrator, so this uses the regular one.
     func signOut() async throws {
         try await perform { _ = try await client.send(Paths.reportSessionEnded) }
@@ -90,6 +94,28 @@ struct RemoteJellyfinService: JellyfinService {
         )
     }
 
+    func homeRows() async throws -> [HomeRow] {
+        async let recommended = send(Paths.getMovieRecommendations(parameters: .init(
+            userID: userID, fields: [.overview], categoryLimit: 6, itemLimit: HomeRows.largestRow
+        )))
+        async let library = items { $0.fields = [.overview, .genres] }
+        // Genres still work when the server can't recommend anything.
+        let suggestions = ((try? await recommended) ?? []).compactMap { row -> HomeRow? in
+            guard let title = row.title else { return nil }
+            return HomeRow(title: title, kind: .suggestion, items: (row.items ?? []).compactMap { MediaItem($0, server: url) })
+        }
+        let movies = try await library.compactMap { movie in
+            MediaItem(movie, server: url).map { item in
+                LibraryMovie(
+                    item: item, genres: movie.genres ?? [],
+                    isWatched: movie.userData?.isPlayed == true || item.progress != nil,
+                    rating: Double(movie.communityRating ?? 0)
+                )
+            }
+        }
+        return HomeRows.build(suggestions: suggestions, movies: movies)
+    }
+
     func movies() async throws -> [MediaItem] {
         try await movies { _ in }
     }
@@ -106,6 +132,10 @@ struct RemoteJellyfinService: JellyfinService {
     }
 
     private func movies(_ narrow: (inout Paths.GetItemsParameters) -> Void) async throws -> [MediaItem] {
+        try await items(narrow).compactMap { MediaItem($0, server: url) }
+    }
+
+    private func items(_ narrow: (inout Paths.GetItemsParameters) -> Void) async throws -> [BaseItemDto] {
         var query = Paths.GetItemsParameters()
         query.userID = userID
         query.isRecursive = true
@@ -116,7 +146,7 @@ struct RemoteJellyfinService: JellyfinService {
         // Lists each movie, even when the server groups them into collections.
         query.isCollapseBoxSetItems = false
         narrow(&query)
-        return try await (send(Paths.getItems(parameters: query)).items ?? []).compactMap { MediaItem($0, server: url) }
+        return try await send(Paths.getItems(parameters: query)).items ?? []
     }
 
     private func session(from result: AuthenticationResult) throws -> Session {
@@ -159,6 +189,19 @@ struct RemoteJellyfinService: JellyfinService {
             return JellyfinError.offline
         default:
             return JellyfinError.notJellyfin
+        }
+    }
+}
+
+private extension RecommendationDto {
+    var title: String? {
+        guard let name = baselineItemName, !name.isEmpty else { return nil }
+        return switch recommendationType {
+        case .similarToRecentlyPlayed: "Because You Watched \(name)"
+        case .similarToLikedItem: "Because You Like \(name)"
+        case .hasDirectorFromRecentlyPlayed, .hasLikedDirector: "Directed by \(name)"
+        case .hasActorFromRecentlyPlayed, .hasLikedActor: "Starring \(name)"
+        case nil: nil
         }
     }
 }

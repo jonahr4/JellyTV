@@ -135,4 +135,18 @@ struct RemoteLibraryTests {
         """), for: host, path: "/Items/1/Similar")
         #expect(try await service.related(to: "1").map(\.title) == ["Glass River"])
     }
+
+    @Test func homeRowsUseRecommendationsAndGenres() async throws {
+        let six = (1...6).map { #"{"Id":"r\#($0)","Name":"R\#($0)"}"# }.joined(separator: ",")
+        let library = (1...6).map { #"{"Id":"g\#($0)","Name":"G\#($0)","Genres":["Drama"]}"# }.joined(separator: ",")
+        StubServer.set(
+            .json(#"[{"BaselineItemName":"Night Ferry","RecommendationType":"SimilarToRecentlyPlayed","Items":[\#(six)]}]"#),
+            for: host, path: "/Movies/Recommendations"
+        )
+        StubServer.set(.json(#"{"Items":[\#(library)]}"#), for: host, path: "/Items")
+        #expect(try await service.homeRows().map(\.title) == ["Because You Watched Night Ferry", "Drama"])
+        // Genres carry on without recommendations.
+        StubServer.set(.status(500), for: host, path: "/Movies/Recommendations")
+        #expect(try await service.homeRows().map(\.title) == ["Drama"])
+    }
 }
