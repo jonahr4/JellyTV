@@ -25,8 +25,7 @@ final class PlayerModel {
     private let playlists = StreamPlaylists()
     private var start: Double?
     private var source: PlaybackSource?
-    private var chosenAudio: Int?
-    private var simpleAudio = false
+    private var choices: PlaybackChoices
     @ObservationIgnored private var send: ((Event) -> Void)?
     private var hasStarted = false
     /// The last good position. The player forgets it after a failure.
@@ -37,11 +36,12 @@ final class PlayerModel {
     private static let log = Logger(subsystem: "com.jonahrothman.jellytv", category: "playback")
 
     init(
-        item: MediaItem, startingAt start: Double? = nil, service: any JellyfinService,
-        reportInterval: Duration = .seconds(10)
+        item: MediaItem, startingAt start: Double? = nil, choices: PlaybackChoices = PlaybackChoices(),
+        service: any JellyfinService, reportInterval: Duration = .seconds(10)
     ) {
         self.item = item
         self.start = start
+        self.choices = choices
         self.service = service
         self.reportInterval = reportInterval
         position = start ?? 0
@@ -67,7 +67,7 @@ final class PlayerModel {
     /// The server sends one audio track at a time, so switching asks for a new stream.
     func chooseAudio(_ id: Int) {
         guard id != audioTrackID, state == .playing else { return }
-        chosenAudio = id
+        choices.audioTrackID = id
         send?(.audioChosen)
     }
 
@@ -85,7 +85,7 @@ final class PlayerModel {
 
     private func playOnce() async -> Outcome {
         do {
-            let source = try await service.playback(for: item.id, audioTrackID: chosenAudio, simpleAudio: simpleAudio)
+            let source = try await service.playback(for: item.id, choices: choices)
             self.source = source
             audioTracks = source.audioTracks
             audioTrackID = source.audioTrackID
@@ -151,6 +151,7 @@ final class PlayerModel {
                 if let start, start > 0 {
                     await player.seek(to: CMTime(seconds: start, preferredTimescale: 600))
                 }
+                await selectSubtitles(in: playerItem)
                 guard !Task.isCancelled else { return .done }
                 state = .playing
                 hasStarted = true
@@ -163,8 +164,8 @@ final class PlayerModel {
                 Self.log.error("Player failed: \(code, privacy: .public)")
                 if canReconnect { return .reconnect }
                 // Jellyfin can send an empty first piece when it copies Dolby audio. AAC avoids that.
-                if !hasStarted, !simpleAudio, source?.method != .directPlay {
-                    simpleAudio = true
+                if !hasStarted, !choices.simpleAudio, source?.method != .directPlay {
+                    choices.simpleAudio = true
                     return .simplifyAudio
                 }
                 state = .failed("Something went wrong while playing this movie.")
@@ -181,6 +182,17 @@ final class PlayerModel {
             }
         }
         return .done
+    }
+
+    /// Without a choice, the Apple TV's own subtitle settings decide.
+    private func selectSubtitles(in playerItem: AVPlayerItem) async {
+        guard let subtitles = choices.subtitles,
+              let group = try? await playerItem.asset.loadMediaSelectionGroup(for: .legible) else { return }
+        switch subtitles {
+        case .off: playerItem.select(nil, in: group)
+        case .track(let index) where group.options.indices.contains(index): playerItem.select(group.options[index], in: group)
+        case .track: break
+        }
     }
 
     /// Also keeps the server from ending the job while the movie is paused.

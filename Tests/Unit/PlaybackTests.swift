@@ -21,7 +21,7 @@ struct PlaybackTests {
         {"PlaySessionId":"s1","MediaSources":[{"Id":"m1","Container":"mov,mp4,m4a","SupportsDirectPlay":true,
         "UseMostCompatibleTranscodingProfile":false}]}
         """)
-        let source = try await service.playback(for: "movie", audioTrackID: nil, simpleAudio: false)
+        let source = try await service.playback(for: "movie", choices: PlaybackChoices())
         #expect(source.method == .directPlay)
         #expect(source.sessionID == "s1")
         #expect(source.url.path() == "/Videos/movie/stream.mov")
@@ -42,7 +42,7 @@ struct PlaybackTests {
         "TranscodingUrl":"/videos/movie/master.m3u8?ApiKey=token&TranscodeReasons=\(reasons)",
         "UseMostCompatibleTranscodingProfile":false}]}
         """)
-        let source = try await service.playback(for: "movie", audioTrackID: nil, simpleAudio: false)
+        let source = try await service.playback(for: "movie", choices: PlaybackChoices())
         #expect(source.method == expected)
         #expect(source.url.host() == host)
         #expect(source.url.path() == "/videos/movie/master.m3u8")
@@ -55,7 +55,7 @@ struct PlaybackTests {
     ])
     func unplayableFilesAreReported(json: String) async {
         answer(json)
-        await #expect(throws: JellyfinError.cannotPlay) { try await service.playback(for: "movie", audioTrackID: nil, simpleAudio: false) }
+        await #expect(throws: JellyfinError.cannotPlay) { try await service.playback(for: "movie", choices: PlaybackChoices()) }
     }
 
     @Test func profileListsOnlyWhatAppleTVPlays() throws {
@@ -164,9 +164,9 @@ struct PlaybackTests {
         {"Type":"Video","Index":0},{"Type":"Audio","Index":1,"DisplayTitle":"English - DTS-HD MA 5.1"},
         {"Type":"Audio","Index":2,"Language":"fre"},{"Type":"Subtitle","Index":3,"IsTextSubtitleStream":true}]}]}
         """)
-        let source = try await service.playback(for: "movie", audioTrackID: nil, simpleAudio: false)
+        let source = try await service.playback(for: "movie", choices: PlaybackChoices())
         #expect(source.audioTracks == [
-            AudioTrack(id: 1, name: "English - DTS-HD MA 5.1"), AudioTrack(id: 2, name: "fre"),
+            AudioTrack(id: 1, name: "English - DTS-HD MA 5.1"), AudioTrack(id: 2, name: "fre", language: "fre"),
         ])
         #expect(source.audioTrackID == 2)
     }
@@ -176,7 +176,7 @@ struct PlaybackTests {
         {"MediaSources":[{"Id":"m1","SupportsDirectPlay":false,"TranscodingUrl":"/videos/movie/master.m3u8",
         "UseMostCompatibleTranscodingProfile":false}]}
         """)
-        _ = try await service.playback(for: "movie", audioTrackID: 2, simpleAudio: false)
+        _ = try await service.playback(for: "movie", choices: PlaybackChoices(audioTrackID: 2))
         let body = try #require(StubServer.body(for: host, path: "/Items/movie/PlaybackInfo"))
         let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         #expect(json["AudioStreamIndex"] as? Int == 2)
@@ -186,13 +186,25 @@ struct PlaybackTests {
         #expect(json["EnableDirectPlay"] as? Bool == false)
     }
 
+    @Test func choosingAVersionAsksForThatFile() async throws {
+        answer("""
+        {"MediaSources":[{"Id":"other","Container":"mp4","SupportsDirectPlay":true,"UseMostCompatibleTranscodingProfile":false}]}
+        """)
+        let source = try await service.playback(for: "movie", choices: PlaybackChoices(versionID: "other"))
+        let body = try #require(StubServer.body(for: host, path: "/Items/movie/PlaybackInfo"))
+        let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(json["MediaSourceId"] as? String == "other")
+        #expect(source.sourceID == "other")
+        #expect(source.url.query()?.contains("mediaSourceId=other") == true)
+    }
+
     @Test func preparedStreamsListTextSubtitles() async throws {
         answer("""
         {"MediaSources":[{"Id":"m1","SupportsDirectPlay":false,
         "TranscodingUrl":"/videos/movie/master.m3u8?SubtitleMethod=Encode&hevc-rangetype=SDR,HDR10&Tag=a%2Bb",
         "UseMostCompatibleTranscodingProfile":false}]}
         """)
-        let source = try await service.playback(for: "movie", audioTrackID: nil, simpleAudio: false)
+        let source = try await service.playback(for: "movie", choices: PlaybackChoices())
         #expect(source.url.query() == "SubtitleMethod=Hls&hevc-rangetype=SDR,HDR10&Tag=a%2Bb")
     }
 
@@ -201,7 +213,7 @@ struct PlaybackTests {
         {"MediaSources":[{"Id":"m1","SupportsDirectPlay":false,"TranscodingUrl":"/videos/movie/master.m3u8",
         "UseMostCompatibleTranscodingProfile":false}]}
         """)
-        _ = try await service.playback(for: "movie", audioTrackID: nil, simpleAudio: true)
+        _ = try await service.playback(for: "movie", choices: PlaybackChoices(simpleAudio: true))
         let body = try #require(StubServer.body(for: host, path: "/Items/movie/PlaybackInfo"))
         let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         let profile = try #require(json["DeviceProfile"] as? [String: Any])
@@ -231,7 +243,7 @@ struct PlaybackTests {
         "TranscodingUrl":"/videos/movie/master.m3u8","UseMostCompatibleTranscodingProfile":false,
         "MediaStreams":[{"Type":"Subtitle","Index":0,"IsExternal":true,"IsTextSubtitleStream":true}]}]}
         """)
-        let source = try await service.playback(for: "movie", audioTrackID: nil, simpleAudio: false)
+        let source = try await service.playback(for: "movie", choices: PlaybackChoices())
         #expect(source.method == .repackaged)
         #expect(source.url.path() == "/videos/movie/master.m3u8")
     }
@@ -274,10 +286,10 @@ private final class RecordingService: JellyfinService {
         self.brokenUntilSimple = brokenUntilSimple
     }
 
-    func playback(for itemID: String, audioTrackID: Int?, simpleAudio: Bool) async throws -> PlaybackSource {
-        requestedAudio.withLock { $0.append(audioTrackID) }
-        requestedSimple.withLock { $0.append(simpleAudio) }
-        if brokenUntilSimple, !simpleAudio {
+    func playback(for itemID: String, choices: PlaybackChoices) async throws -> PlaybackSource {
+        requestedAudio.withLock { $0.append(choices.audioTrackID) }
+        requestedSimple.withLock { $0.append(choices.simpleAudio) }
+        if brokenUntilSimple, !choices.simpleAudio {
             let missing = URL(filePath: "/missing.mp4")
             return PlaybackSource(itemID: itemID, sourceID: itemID, sessionID: "s", url: missing, method: .repackaged)
         }

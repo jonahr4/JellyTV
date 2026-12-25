@@ -86,6 +86,33 @@ final class NavigationTests: XCTestCase {
         XCTAssertLessThan(app.buttons["Copper Sky"].frame.midY, start.minY)
     }
 
+    func testChoosingAVersionUpdatesTheMenus() {
+        let app = launch("library")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+        let remote = XCUIRemote.shared
+        focus("The Salt Road", app)
+        remote.press(.select)
+        let version = app.buttons["Version"]
+        XCTAssertTrue(version.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Audio"].exists)
+        XCTAssertTrue(app.buttons["Subtitles"].exists)
+        Thread.sleep(forTimeInterval: 1)
+        for _ in 0..<5 where !version.hasFocus {
+            remote.press(.right)
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(version.hasFocus)
+        capture("movie-choices", app)
+        remote.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        capture("movie-version-menu", app)
+        remote.press(.down)
+        remote.press(.select)
+        // The other version has one audio track, so there is nothing to choose.
+        XCTAssertTrue(app.buttons["Audio"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Subtitles"].exists)
+    }
+
     func testUnplayableMovieExplainsItself() {
         let app = launch("library")
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))

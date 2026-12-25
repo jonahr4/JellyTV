@@ -5,6 +5,7 @@ struct MovieDetailView: View {
     /// Starts with what the card knew, so the page opens right away.
     @State private var details: MovieDetails
     @State private var playback: Playback?
+    @State private var choices = PlaybackChoices()
     @State private var showsOverview = false
     @FocusState private var focus: Focus?
 
@@ -23,6 +24,16 @@ struct MovieDetailView: View {
     }
 
     private var item: MediaItem { details.item }
+    private var version: MovieVersion? {
+        details.versions.first { $0.id == choices.versionID } ?? details.versions.first
+    }
+
+    /// Names the version on screen. Jellyfin's own pick can be a different file.
+    private var resolvedChoices: PlaybackChoices {
+        var choices = choices
+        choices.versionID = version?.id
+        return choices
+    }
 
     var body: some View {
         ScrollView {
@@ -38,7 +49,7 @@ struct MovieDetailView: View {
         .defaultFocus($focus, .play)
         .task { await refresh() }
         .fullScreenCover(item: $playback) { playback in
-            PlayerView(item: item, startingAt: playback.start, service: service) { await refresh() }
+            PlayerView(item: item, startingAt: playback.start, choices: resolvedChoices, service: service) { await refresh() }
         }
         .fullScreenCover(isPresented: $showsOverview) { OverviewView(item: item) }
     }
@@ -48,10 +59,11 @@ struct MovieDetailView: View {
             MovieTitle(item: item)
             HStack(spacing: 20) {
                 Text(summary)
-                if let range = details.versions.first?.dynamicRange { RangeBadge(range: range) }
+                if let range = version?.dynamicRange { RangeBadge(range: range) }
             }
             .font(.callout)
             .foregroundStyle(.secondary)
+            .frame(maxWidth: 1000, alignment: .leading)
             if !item.overview.isEmpty {
                 Button { showsOverview = true } label: {
                     Text(item.overview)
@@ -61,6 +73,7 @@ struct MovieDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(OverviewButtonStyle())
+                .frame(maxWidth: 1000)
                 .focused($focus, equals: .overview)
                 .accessibilityHint("Shows the full description")
             }
@@ -75,10 +88,10 @@ struct MovieDetailView: View {
                     }
                     .focused($focus, equals: .startOver)
                 }
+                if let version { ChoiceMenus(versions: details.versions, version: version, choices: $choices) }
             }
             .padding(.top, 12)
         }
-        .frame(maxWidth: 1000, alignment: .leading)
         .padding(.bottom, 20)
         .focusSection()
     }

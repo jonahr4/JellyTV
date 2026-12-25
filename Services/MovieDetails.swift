@@ -16,6 +16,12 @@ struct MovieVersion: Equatable, Sendable, Identifiable {
     }
 
     let id: String
+    /// Such as "4K Dolby Vision".
+    var name = ""
     /// Nil for standard video.
     var dynamicRange: DynamicRange?
+    var audioTracks: [AudioTrack] = []
+    var defaultAudioID: Int?
+    /// Only text subtitles. Pictures would have to be drawn onto the video.
+    var subtitles: [SubtitleTrack] = []
 }

@@ -90,6 +90,26 @@ struct RemoteLibraryTests {
         #expect(details.item.logo?.fitting(width: 9, height: 3).query() == "tag=l&maxWidth=9&maxHeight=3&quality=90")
         #expect(details.rating == "R")
         #expect(details.genres == ["Drama"])
-        #expect(details.versions == [MovieVersion(id: "1", dynamicRange: expected)])
+        #expect(details.versions.map(\.dynamicRange) == [expected])
+    }
+
+    @Test func versionsHaveNamesAndTracks() async throws {
+        func file(_ id: String, _ width: Int, _ height: Int, _ range: String) -> String {
+            """
+            {"Id":"\(id)","Name":"File \(id)","DefaultAudioStreamIndex":1,"UseMostCompatibleTranscodingProfile":false,
+            "MediaStreams":[{"Type":"Video","Index":0,"Width":\(width),"Height":\(height),"VideoRangeType":"\(range)"},
+            {"Type":"Audio","Index":1,"DisplayTitle":"English 5.1","Language":"eng"},{"Type":"Audio","Index":2},
+            {"Type":"Subtitle","Index":3,"DisplayTitle":"English","Language":"eng","IsTextSubtitleStream":true},
+            {"Type":"Subtitle","Index":4,"DisplayTitle":"Pictures","IsTextSubtitleStream":false}]}
+            """
+        }
+        let files = [file("a", 3840, 1600, "DOVIWithHDR10"), file("b", 1920, 800, "SDR"), file("c", 1920, 1080, "SDR")]
+        StubServer.set(.json(#"{"Id":"1","MediaSources":[\#(files.joined(separator: ","))]}"#), for: host, path: "/Items/1")
+        let versions = try await service.details("1").versions
+        // The last two look alike, so they use their file names.
+        #expect(versions.map(\.name) == ["4K Dolby Vision", "File b", "File c"])
+        #expect(versions[0].audioTracks.map(\.name) == ["English 5.1", "Track 2"])
+        #expect(versions[0].defaultAudioID == 1)
+        #expect(versions[0].subtitles == [SubtitleTrack(id: 3, name: "English", language: "eng")])
     }
 }

@@ -73,12 +73,12 @@ struct FakeJellyfinService: JellyfinService {
     }
 
     /// "Harbor Lights" can't be played, to show that message.
-    func playback(for itemID: String, audioTrackID: Int?, simpleAudio: Bool) async throws -> PlaybackSource {
+    func playback(for itemID: String, choices: PlaybackChoices) async throws -> PlaybackSource {
         if mode == .offline { throw JellyfinError.offline }
         if itemID == "Harbor Lights" { throw JellyfinError.cannotPlay }
         return PlaybackSource(
             itemID: itemID, sourceID: itemID, sessionID: "fake", url: try await FakeMovie.url(), method: .directPlay,
-            audioTracks: Self.audioTracks, audioTrackID: audioTrackID ?? 1
+            audioTracks: Self.audioTracks, audioTrackID: choices.audioTrackID ?? 1
         )
     }
 
@@ -88,7 +88,7 @@ struct FakeJellyfinService: JellyfinService {
         guard let item = try await movies().first(where: { $0.id == id }) else { throw JellyfinError.notJellyfin }
         return MovieDetails(
             item: item, rating: "PG-13", genres: ["Drama", "Mystery"],
-            versions: [MovieVersion(id: id, dynamicRange: .dolbyVision)]
+            versions: Self.versions(id)
         )
     }
 
@@ -104,6 +104,17 @@ struct FakeJellyfinService: JellyfinService {
         item.progress = (0.01...0.9).contains(fraction) ? fraction : nil
         item.resumeSeconds = item.progress == nil ? nil : seconds
         return item
+    }
+
+    private static func versions(_ id: String) -> [MovieVersion] {
+        let subtitles = [SubtitleTrack(id: 3, name: "English", language: "eng"), SubtitleTrack(id: 4, name: "French", language: "fre")]
+        return [
+            MovieVersion(
+                id: id, name: "4K Dolby Vision", dynamicRange: .dolbyVision, audioTracks: audioTracks, defaultAudioID: 1,
+                subtitles: subtitles
+            ),
+            MovieVersion(id: id + "-hd", name: "1080p", audioTracks: [audioTracks[0]], defaultAudioID: 1, subtitles: subtitles),
+        ]
     }
 
     private static let audioTracks = [

@@ -9,11 +9,11 @@ struct PlayerView: View {
     private let onClosed: () async -> Void
 
     init(
-        item: MediaItem, startingAt seconds: Double?, service: any JellyfinService,
+        item: MediaItem, startingAt seconds: Double?, choices: PlaybackChoices, service: any JellyfinService,
         onClosed: @escaping () async -> Void
     ) {
         self.onClosed = onClosed
-        _model = State(initialValue: PlayerModel(item: item, startingAt: seconds, service: service))
+        _model = State(initialValue: PlayerModel(item: item, startingAt: seconds, choices: choices, service: service))
     }
 
     var body: some View {
