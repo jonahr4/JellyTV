@@ -98,8 +98,11 @@ struct RemoteLibraryTests {
             """
             {"Id":"\(id)","Name":"File \(id)","DefaultAudioStreamIndex":1,"UseMostCompatibleTranscodingProfile":false,
             "MediaStreams":[{"Type":"Video","Index":0,"Width":\(width),"Height":\(height),"VideoRangeType":"\(range)"},
-            {"Type":"Audio","Index":1,"DisplayTitle":"English 5.1","Language":"eng"},{"Type":"Audio","Index":2},
-            {"Type":"Subtitle","Index":3,"DisplayTitle":"English","Language":"eng","IsTextSubtitleStream":true},
+            {"Type":"Audio","Index":1,"Codec":"eac3","Profile":"Dolby Digital Plus + Dolby Atmos","Channels":6,"Language":"eng"},
+            {"Type":"Audio","Index":2,"Codec":"aac","Channels":2,"Language":"eng","Title":"Director's Commentary"},
+            {"Type":"Subtitle","Index":3,"Title":"Some.Release.Name","Language":"eng","IsTextSubtitleStream":true},
+            {"Type":"Subtitle","Index":5,"Language":"fre","IsTextSubtitleStream":true},
+            {"Type":"Subtitle","Index":6,"Language":"fre","IsTextSubtitleStream":true},
             {"Type":"Subtitle","Index":4,"DisplayTitle":"Pictures","IsTextSubtitleStream":false}]}
             """
         }
@@ -108,8 +111,8 @@ struct RemoteLibraryTests {
         let versions = try await service.details("1").versions
         // The last two look alike, so they use their file names.
         #expect(versions.map(\.name) == ["4K Dolby Vision", "File b", "File c"])
-        #expect(versions[0].audioTracks.map(\.name) == ["English 5.1", "Track 2"])
+        #expect(versions[0].audioTracks.map(\.name) == ["English, Dolby Atmos 5.1", "English, AAC Stereo, Commentary"])
         #expect(versions[0].defaultAudioID == 1)
-        #expect(versions[0].subtitles == [SubtitleTrack(id: 3, name: "English", language: "eng")])
+        #expect(versions[0].subtitles.map(\.name) == ["English", "French (1)", "French (2)"])
     }
 }

@@ -18,17 +18,15 @@ extension MovieVersion {
         guard let id = media.id else { return nil }
         let video = media.mediaStreams?.first { $0.type == .video }
         let range = video?.videoRangeType.flatMap(DynamicRange.init)
-        let streams = media.mediaStreams ?? []
+        let subtitles = (media.mediaStreams ?? []).filter { $0.type == .subtitle && $0.isTextSubtitleStream == true }
         self.init(
             id: id,
             name: [video.flatMap(Self.resolution), range?.rawValue].compactMap(\.self).joined(separator: " "),
             dynamicRange: range,
             audioTracks: AudioTrack.all(in: media),
             defaultAudioID: media.defaultAudioStreamIndex,
-            subtitles: streams.filter { $0.type == .subtitle && $0.isTextSubtitleStream == true }.compactMap { stream in
-                stream.index.map {
-                    SubtitleTrack(id: $0, name: stream.displayTitle ?? stream.language ?? "Subtitles \($0)", language: stream.language)
-                }
+            subtitles: zip(subtitles, TrackNames.subtitles(subtitles)).compactMap { stream, name in
+                stream.index.map { SubtitleTrack(id: $0, name: name, language: stream.language) }
             }
         )
     }
@@ -56,10 +54,9 @@ extension MovieVersion {
 
 extension AudioTrack {
     static func all(in media: MediaSourceInfo) -> [AudioTrack] {
-        (media.mediaStreams ?? []).filter { $0.type == .audio }.compactMap { stream in
-            stream.index.map {
-                AudioTrack(id: $0, name: stream.displayTitle ?? stream.language ?? "Track \($0)", language: stream.language)
-            }
+        let streams = (media.mediaStreams ?? []).filter { $0.type == .audio }
+        return zip(streams, TrackNames.audio(streams)).compactMap { stream, name in
+            stream.index.map { AudioTrack(id: $0, name: name, language: stream.language) }
         }
     }
 }
