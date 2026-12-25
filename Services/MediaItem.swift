@@ -17,6 +17,8 @@ struct MediaItem: Identifiable, Hashable, Sendable {
     var wideImage: ItemImage?
     /// Fills the screen behind a movie's page.
     var backdrop: ItemImage?
+    /// The movie's name in its own lettering.
+    var logo: ItemImage?
 
     var runtimeText: String? {
         guard let runtimeMinutes else { return nil }

@@ -15,7 +15,7 @@ enum AppleTVProfile {
     /// High enough that Jellyfin never shrinks a 4K remux to save bandwidth.
     static let maxBitrate = 200_000_000
 
-    static func device(simpleAudio: Bool = false) -> DeviceProfile {
+    static func device(simpleAudio: Bool = false, maxBitrate: Int = maxBitrate) -> DeviceProfile {
         DeviceProfile(
             codecProfiles: [
                 CodecProfile(

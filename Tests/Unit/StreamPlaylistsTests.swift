@@ -49,4 +49,15 @@ struct StreamPlaylistsTests {
         #expect(StreamPlaylists.original(StreamPlaylists.routed(url)) == url)
         #expect(StreamPlaylists.original(url) == nil)
     }
+
+    @Test func findsSubtitlePlaylistsInOrder() {
+        let url = URL(string: "http://server.test/videos/movie/master.m3u8")!
+        let found = StreamPlaylists.subtitlePlaylists(in: """
+        #EXTM3U
+        #EXT-X-MEDIA:TYPE=SUBTITLES,NAME="English",URI="movie/Subtitles/2/subtitles.m3u8"
+        #EXT-X-MEDIA:TYPE=SUBTITLES,NAME="French",URI="movie/Subtitles/3/subtitles.m3u8"
+        #EXT-X-MEDIA:TYPE=AUDIO,NAME="English",URI="audio.m3u8"
+        """, from: url)
+        #expect(found.map(\.path) == ["/videos/movie/movie/Subtitles/2/subtitles.m3u8", "/videos/movie/movie/Subtitles/3/subtitles.m3u8"])
+    }
 }

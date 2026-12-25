@@ -73,4 +73,80 @@ struct RemoteLibraryTests {
         #expect(store.cached(url) === first)
         #expect(await store.image(url) === first)
     }
+
+    @Test(arguments: [
+        ("SDR", nil), ("HDR10", MovieVersion.DynamicRange.hdr), ("HDR10Plus", .hdr), ("DOVIWithHDR10", .dolbyVision),
+        // Apple TV plays these as HDR10.
+        ("DOVIWithEL", .hdr),
+    ])
+    func detailsFillTheMoviePage(range: String, expected: MovieVersion.DynamicRange?) async throws {
+        StubServer.set(.json("""
+        {"Id":"1","Name":"Night Ferry","OfficialRating":"R","Genres":["Drama"],"ImageTags":{"Logo":"l"},
+        "MediaSources":[{"Id":"1","UseMostCompatibleTranscodingProfile":false,
+        "MediaStreams":[{"Type":"Video","Index":0,"VideoRangeType":"\(range)"}]}]}
+        """), for: host, path: "/Items/1")
+        let details = try await service.details("1")
+        #expect(details.item.title == "Night Ferry")
+        #expect(details.item.logo?.fitting(width: 9, height: 3).query() == "tag=l&maxWidth=9&maxHeight=3&quality=90")
+        #expect(details.rating == "R")
+        #expect(details.genres == ["Drama"])
+        #expect(details.versions.map(\.dynamicRange) == [expected])
+    }
+
+    @Test func versionsHaveNamesAndTracks() async throws {
+        func file(_ id: String, _ width: Int, _ height: Int, _ range: String) -> String {
+            """
+            {"Id":"\(id)","Name":"File \(id)","DefaultAudioStreamIndex":1,"UseMostCompatibleTranscodingProfile":false,
+            "MediaStreams":[{"Type":"Video","Index":0,"Width":\(width),"Height":\(height),"VideoRangeType":"\(range)"},
+            {"Type":"Audio","Index":1,"Codec":"eac3","Profile":"Dolby Digital Plus + Dolby Atmos","Channels":6,"Language":"eng"},
+            {"Type":"Audio","Index":2,"Codec":"aac","Channels":2,"Language":"eng","Title":"Director's Commentary"},
+            {"Type":"Subtitle","Index":3,"Title":"Some.Release.Name","Language":"eng","IsTextSubtitleStream":true},
+            {"Type":"Subtitle","Index":5,"Language":"fre","IsTextSubtitleStream":true},
+            {"Type":"Subtitle","Index":6,"Language":"fre","IsTextSubtitleStream":true},
+            {"Type":"Subtitle","Index":4,"DisplayTitle":"Pictures","IsTextSubtitleStream":false}]}
+            """
+        }
+        let files = [file("a", 3840, 1600, "DOVIWithHDR10"), file("b", 1920, 800, "SDR"), file("c", 1920, 1080, "SDR")]
+        StubServer.set(.json(#"{"Id":"1","MediaSources":[\#(files.joined(separator: ","))]}"#), for: host, path: "/Items/1")
+        let versions = try await service.details("1").versions
+        // The last two look alike, so they use their file names.
+        #expect(versions.map(\.name) == ["4K Dolby Vision", "File b", "File c"])
+        #expect(versions[0].audioTracks.map(\.name) == ["English, Dolby Atmos 5.1", "English, AAC Stereo, Commentary"])
+        #expect(versions[0].defaultAudioID == 1)
+        #expect(versions[0].subtitles.map(\.name) == ["English", "French (1)", "French (2)"])
+    }
+
+    @Test func castListsActorsOnce() async throws {
+        StubServer.set(.json("""
+        {"Id":"1","People":[{"Id":"d","Name":"Director","Type":"Director"},
+        {"Id":"a","Name":"Ada","Role":"Mara","Type":"Actor","PrimaryImageTag":"t"},
+        {"Id":"a","Name":"Ada","Role":"Her Twin","Type":"Actor"},{"Id":"b","Name":"Ben","Role":"","Type":"Actor"}]}
+        """), for: host, path: "/Items/1")
+        let cast = try await service.details("1").cast
+        #expect(cast.map(\.name) == ["Ada", "Ben"])
+        #expect(cast.map(\.role) == ["Mara", nil])
+        #expect(cast[0].photo?.url.absoluteString == "http://\(host)/Items/a/Images/Primary?tag=t")
+        #expect(cast[1].photo == nil)
+    }
+
+    @Test func relatedShowsOnlyMovies() async throws {
+        StubServer.set(.json("""
+        {"Items":[{"Id":"2","Name":"Glass River","Type":"Movie"},{"Id":"3","Name":"A Show","Type":"Series"}]}
+        """), for: host, path: "/Items/1/Similar")
+        #expect(try await service.related(to: "1").map(\.title) == ["Glass River"])
+    }
+
+    @Test func homeRowsUseRecommendationsAndGenres() async throws {
+        let six = (1...6).map { #"{"Id":"r\#($0)","Name":"R\#($0)"}"# }.joined(separator: ",")
+        let library = (1...6).map { #"{"Id":"g\#($0)","Name":"G\#($0)","Genres":["Drama"]}"# }.joined(separator: ",")
+        StubServer.set(
+            .json(#"[{"BaselineItemName":"Night Ferry","RecommendationType":"SimilarToRecentlyPlayed","Items":[\#(six)]}]"#),
+            for: host, path: "/Movies/Recommendations"
+        )
+        StubServer.set(.json(#"{"Items":[\#(library)]}"#), for: host, path: "/Items")
+        #expect(try await service.homeRows().map(\.title) == ["Because You Watched Night Ferry", "Drama"])
+        // Genres carry on without recommendations.
+        StubServer.set(.status(500), for: host, path: "/Movies/Recommendations")
+        #expect(try await service.homeRows().map(\.title) == ["Drama"])
+    }
 }
