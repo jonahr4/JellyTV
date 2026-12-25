@@ -7,9 +7,18 @@ struct ItemImage: Hashable, Sendable {
 
     /// Asks the server for a picture that just covers this many pixels.
     func filling(width: Int, height: Int) -> URL {
+        sized("fillWidth", width, "fillHeight", height)
+    }
+
+    /// Asks for a picture no bigger than this many pixels, with nothing cut off.
+    func fitting(width: Int, height: Int) -> URL {
+        sized("maxWidth", width, "maxHeight", height)
+    }
+
+    private func sized(_ widthName: String, _ width: Int, _ heightName: String, _ height: Int) -> URL {
         url.appending(queryItems: [
-            URLQueryItem(name: "fillWidth", value: String(width)),
-            URLQueryItem(name: "fillHeight", value: String(height)),
+            URLQueryItem(name: widthName, value: String(width)),
+            URLQueryItem(name: heightName, value: String(height)),
             URLQueryItem(name: "quality", value: "90"),
         ])
     }

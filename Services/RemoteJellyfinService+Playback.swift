@@ -66,11 +66,11 @@ extension RemoteJellyfinService {
         }
     }
 
-    func movie(_ id: String) async throws -> MediaItem {
-        guard let item = try await MediaItem(send(Paths.getItem(itemID: id, userID: userID)), server: url) else {
+    func details(_ id: String) async throws -> MovieDetails {
+        guard let details = try await MovieDetails(send(Paths.getItem(itemID: id, userID: userID)), server: url) else {
             throw JellyfinError.notJellyfin
         }
-        return item
+        return details
     }
 
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {

@@ -84,9 +84,12 @@ struct FakeJellyfinService: JellyfinService {
 
     func endJob(for source: PlaybackSource) async throws {}
 
-    func movie(_ id: String) async throws -> MediaItem {
+    func details(_ id: String) async throws -> MovieDetails {
         guard let item = try await movies().first(where: { $0.id == id }) else { throw JellyfinError.notJellyfin }
-        return item
+        return MovieDetails(
+            item: item, rating: "PG-13", genres: ["Drama", "Mystery"],
+            versions: [MovieVersion(id: id, dynamicRange: .dolbyVision)]
+        )
     }
 
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {

@@ -23,7 +23,8 @@ extension MediaItem {
             resumeSeconds: position > 0 ? position / Self.ticksPerSecond : nil,
             poster: image("Primary", item.imageTags?["Primary"]),
             wideImage: image("Thumb", item.imageTags?["Thumb"]) ?? backdrop,
-            backdrop: backdrop
+            backdrop: backdrop,
+            logo: image("Logo", item.imageTags?["Logo"])
         )
     }
 

@@ -73,4 +73,23 @@ struct RemoteLibraryTests {
         #expect(store.cached(url) === first)
         #expect(await store.image(url) === first)
     }
+
+    @Test(arguments: [
+        ("SDR", nil), ("HDR10", MovieVersion.DynamicRange.hdr), ("HDR10Plus", .hdr), ("DOVIWithHDR10", .dolbyVision),
+        // Apple TV plays these as HDR10.
+        ("DOVIWithEL", .hdr),
+    ])
+    func detailsFillTheMoviePage(range: String, expected: MovieVersion.DynamicRange?) async throws {
+        StubServer.set(.json("""
+        {"Id":"1","Name":"Night Ferry","OfficialRating":"R","Genres":["Drama"],"ImageTags":{"Logo":"l"},
+        "MediaSources":[{"Id":"1","UseMostCompatibleTranscodingProfile":false,
+        "MediaStreams":[{"Type":"Video","Index":0,"VideoRangeType":"\(range)"}]}]}
+        """), for: host, path: "/Items/1")
+        let details = try await service.details("1")
+        #expect(details.item.title == "Night Ferry")
+        #expect(details.item.logo?.fitting(width: 9, height: 3).query() == "tag=l&maxWidth=9&maxHeight=3&quality=90")
+        #expect(details.rating == "R")
+        #expect(details.genres == ["Drama"])
+        #expect(details.versions == [MovieVersion(id: "1", dynamicRange: expected)])
+    }
 }

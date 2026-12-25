@@ -290,7 +290,7 @@ private final class RecordingService: JellyfinService {
     }
 
     func endJob(for source: PlaybackSource) async throws {}
-    func movie(_ id: String) async throws -> MediaItem { throw JellyfinError.offline }
+    func details(_ id: String) async throws -> MovieDetails { throw JellyfinError.offline }
     func server() async throws -> ServerInfo { throw JellyfinError.offline }
     func startQuickConnect() async throws -> QuickConnectRequest { throw JellyfinError.offline }
     func finishQuickConnect(_ request: QuickConnectRequest) async throws -> Session? { nil }
