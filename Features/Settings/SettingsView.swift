@@ -42,6 +42,12 @@ struct SettingsView: View {
                 Toggle("Suggestions", isOn: $settings.showsSuggestions)
                 Toggle("Genres", isOn: $settings.showsGenres)
             }
+            Section("Requests") {
+                NavigationLink { SeerrView(service: service) } label: {
+                    LabeledContent("Seerr", value: settings.requestsServer == nil ? "Off" : "Connected")
+                }
+                .accessibilityIdentifier("setting.Seerr")
+            }
             Section("Account") {
                 LabeledContent("Server", value: server?.name ?? "")
                 LabeledContent("Jellyfin Version", value: server?.version ?? "")

@@ -161,16 +161,22 @@ private struct Backdrop: View {
 
     var body: some View {
         Artwork(item: item, shape: .backdrop)
-            .overlay {
-                LinearGradient(
-                    stops: [.init(color: .black.opacity(0.85), location: 0), .init(color: .clear, location: 0.7)],
-                    startPoint: .leading, endPoint: .trailing
-                )
-                LinearGradient(
-                    stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.8), location: 1)],
-                    startPoint: .top, endPoint: .bottom
-                )
-            }
+            .overlay { BackdropShade() }
+    }
+}
+
+struct BackdropShade: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                stops: [.init(color: .black.opacity(0.85), location: 0), .init(color: .clear, location: 0.7)],
+                startPoint: .leading, endPoint: .trailing
+            )
+            LinearGradient(
+                stops: [.init(color: .clear, location: 0.35), .init(color: .black.opacity(0.8), location: 1)],
+                startPoint: .top, endPoint: .bottom
+            )
+        }
     }
 }
 

@@ -139,6 +139,53 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(focused.label, person)
     }
 
+    func testConnectSeerrAndRequestAMovie() {
+        let app = launch("library")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["Requests"].exists)
+        let remote = XCUIRemote.shared
+        for _ in 0..<3 where !app.buttons["Home"].hasFocus { remote.press(.up) }
+        for _ in 0..<4 { remote.press(.right) }
+        let seerr = app.descendants(matching: .any)["setting.Seerr"].firstMatch
+        XCTAssertTrue(app.descendants(matching: .any)["setting.Quality"].firstMatch.waitForExistence(timeout: 10))
+        // Three playback rows, three for Home, then Seerr. Rows don't report focus to tests.
+        for _ in 0..<7 {
+            remote.press(.down)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        remote.press(.select)
+        XCTAssertTrue(app.textFields["seerr.address"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        capture("seerr-setup", app)
+        // The suggested address is already filled in.
+        remote.press(.down)
+        Thread.sleep(forTimeInterval: 0.5)
+        remote.press(.select)
+        XCTAssertTrue(seerr.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+
+        for _ in 0..<12 where !app.buttons["Settings"].hasFocus {
+            remote.press(.up)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        remote.press(.left)
+        XCTAssertTrue(app.staticTexts["Popular"].waitForExistence(timeout: 10))
+        remote.press(.down)
+        remote.press(.down)
+        Thread.sleep(forTimeInterval: 1)
+        capture("requests", app)
+        remote.press(.select)
+        let request = app.buttons["Request"]
+        XCTAssertTrue(request.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        capture("request-movie", app)
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["On Its Way"].waitForExistence(timeout: 10))
+        capture("request-sent", app)
+        remote.press(.menu)
+        XCTAssertTrue(app.staticTexts["Requested"].waitForExistence(timeout: 10))
+    }
+
     func testUnplayableMovieExplainsItself() {
         let app = launch("library")
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))

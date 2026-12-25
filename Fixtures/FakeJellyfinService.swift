@@ -94,6 +94,9 @@ struct FakeJellyfinService: JellyfinService {
         )
     }
 
+    func requestService(at server: URL) -> any RequestService { FakeRequestService() }
+    var suggestedRequestsAddress: String { "http://media.test:5055" }
+
     func endJob(for source: PlaybackSource) async throws {}
 
     func details(_ id: String) async throws -> MovieDetails {

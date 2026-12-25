@@ -11,9 +11,10 @@ A tvOS app for one person's Jellyfin server that could pass for something Apple 
 - Movie, show, season, and episode pages
 - Playback with resume, audio and subtitle selection, and synced progress
 - Search
+- Requesting movies through Seerr, added at Jonah's request
 - Clear loading, empty, and offline states
 
-Not in version 1: live TV, music, photos, downloads, multiple servers, Seerr requests, iPhone, Top Shelf. Top Shelf comes first afterward.
+Not in version 1: live TV, music, photos, downloads, multiple servers, iPhone, Top Shelf. Top Shelf comes first afterward.
 
 ## What the app has to handle
 - A server reached over a private network, possibly over plain HTTP

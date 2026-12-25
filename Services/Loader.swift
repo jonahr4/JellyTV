@@ -6,7 +6,7 @@ final class Loader<Value: Sendable> {
     enum State {
         case loading
         case loaded(Value)
-        case failed
+        case failed(any Error)
     }
 
     private(set) var state: State = .loading
@@ -22,7 +22,7 @@ final class Loader<Value: Sendable> {
         } catch is CancellationError {
             return
         } catch {
-            state = .failed
+            state = .failed(error)
         }
     }
 
