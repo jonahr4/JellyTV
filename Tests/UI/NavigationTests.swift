@@ -64,7 +64,7 @@ final class NavigationTests: XCTestCase {
         let app = launch("library")
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
         let remote = XCUIRemote.shared
-        let start = app.buttons["Copper Sky"].frame
+        let start = app.buttons["Copper Sky"].firstMatch.frame
         focus("Copper Sky", app)
         remote.press(.select)
         let play = app.buttons["Play"]
@@ -83,7 +83,7 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(resume.waitForNonExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 2)
         // It moved up from Recently Added to the row above.
-        XCTAssertLessThan(app.buttons["Copper Sky"].frame.midY, start.minY)
+        XCTAssertLessThan(app.buttons["Copper Sky"].firstMatch.frame.midY, start.minY)
     }
 
     func testChoosingAVersionUpdatesTheMenus() {
@@ -111,6 +111,32 @@ final class NavigationTests: XCTestCase {
         // The other version has one audio track, so there is nothing to choose.
         XCTAssertTrue(app.buttons["Audio"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Subtitles"].exists)
+    }
+
+    func testMoviePageLeadsToRelatedMoviesAndCast() {
+        let app = launch("library")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+        let remote = XCUIRemote.shared
+        focus("The Salt Road", app)
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Related"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        remote.press(.down)
+        Thread.sleep(forTimeInterval: 1)
+        capture("movie-related", app)
+        remote.press(.down)
+        Thread.sleep(forTimeInterval: 1)
+        capture("movie-cast", app)
+        let focused = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        XCTAssertTrue(focused.exists)
+        let person = focused.label
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts[person].waitForExistence(timeout: 10))
+        capture("person", app)
+        remote.press(.menu)
+        XCTAssertTrue(app.staticTexts["Cast"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(focused.label, person)
     }
 
     func testUnplayableMovieExplainsItself() {
@@ -160,9 +186,14 @@ final class NavigationTests: XCTestCase {
 
         remote.press(.up)
         for _ in 0..<4 { remote.press(.right) }
-        XCTAssertTrue(app.buttons["Sign Out"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quality'")).firstMatch.waitForExistence(timeout: 10))
         capture("settings", app)
-        remote.press(.down)
+        let signOut = app.buttons["Sign Out"]
+        for _ in 0..<15 where !(signOut.exists && signOut.hasFocus) {
+            remote.press(.down)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        capture("settings-account", app)
         remote.press(.select)
         XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 10))
         // The alert starts on Cancel. Give it a moment to take focus.
@@ -185,7 +216,7 @@ final class NavigationTests: XCTestCase {
 
     /// Moves to a card one press at a time. Where focus starts after launch can vary.
     private func focus(_ title: String, _ app: XCUIApplication) {
-        let card = app.buttons[title]
+        let card = app.buttons[title].firstMatch
         let focused = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
         for _ in 0..<15 where !card.hasFocus {
             if focused.exists {

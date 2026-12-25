@@ -2,10 +2,14 @@ import SwiftUI
 
 struct MovieDetailView: View {
     let service: any JellyfinService
+    @Environment(AppSettings.self) private var settings
     /// Starts with what the card knew, so the page opens right away.
     @State private var details: MovieDetails
     @State private var playback: Playback?
     @State private var choices = PlaybackChoices()
+    @State private var related: [MediaItem] = []
+    /// From 0 at the top to 1 once the rows are up.
+    @State private var scrolled = 0.0
     @State private var showsOverview = false
     @FocusState private var focus: Focus?
 
@@ -24,30 +28,41 @@ struct MovieDetailView: View {
     }
 
     private var item: MediaItem { details.item }
+    private var hasRows: Bool { !related.isEmpty || !details.cast.isEmpty }
     private var version: MovieVersion? {
         details.versions.first { $0.id == choices.versionID } ?? details.versions.first
     }
 
-    /// Names the version on screen. Jellyfin's own pick can be a different file.
+    /// Names the version on screen, since Jellyfin's own pick can be a different file, and fills in from Settings.
     private var resolvedChoices: PlaybackChoices {
-        var choices = choices
-        choices.versionID = version?.id
-        return choices
+        version.map { settings.applied(to: choices, for: $0) } ?? choices
     }
 
     var body: some View {
         ScrollView {
-            header
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .containerRelativeFrame(.vertical, alignment: .bottomLeading)
+            VStack(alignment: .leading, spacing: 32) {
+                header
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Leaves the next row peeking in, so it's clear there is more.
+                    .containerRelativeFrame(.vertical, alignment: .bottomLeading) { height, _ in height - (hasRows ? 90 : 0) }
+                if !related.isEmpty { MediaRow(title: "Related", items: related) }
+                if !details.cast.isEmpty { CastRow(cast: details.cast) }
+            }
         }
         .scrollClipDisabled()
-        .background { Backdrop(item: item).ignoresSafeArea() }
+        .onScrollGeometryChange(for: Double.self) { min(max($0.contentOffset.y / 700, 0), 1) } action: { scrolled = $1 }
+        // Quiets the picture once rows cover it.
+        .background { Backdrop(item: item).overlay(.black.opacity(scrolled * 0.7)).ignoresSafeArea() }
         // The page is always a picture with light text over it.
         .environment(\.colorScheme, .dark)
         .toolbar(.hidden, for: .tabBar)
         .defaultFocus($focus, .play)
         .task { await refresh() }
+        .task {
+            // The page works without this row, so a failure just leaves it out.
+            guard let found = try? await service.related(to: item.id) else { return }
+            withAnimation { related = found }
+        }
         .fullScreenCover(item: $playback) { playback in
             PlayerView(item: item, startingAt: playback.start, choices: resolvedChoices, service: service) { await refresh() }
         }
@@ -88,7 +103,7 @@ struct MovieDetailView: View {
                     }
                     .focused($focus, equals: .startOver)
                 }
-                if let version { ChoiceMenus(versions: details.versions, version: version, choices: $choices) }
+                if let version { ChoiceMenus(versions: details.versions, version: version, choices: $choices, resolved: resolvedChoices) }
             }
             .padding(.top, 12)
             // Coming from above or below lands on Play, not on whichever button is closest.

@@ -8,8 +8,23 @@ extension MovieDetails {
             item: movie,
             rating: item.officialRating.flatMap { $0.isEmpty ? nil : $0 },
             genres: item.genres ?? [],
-            versions: MovieVersion.all(item.mediaSources ?? [])
+            versions: MovieVersion.all(item.mediaSources ?? []),
+            cast: CastMember.all(item.people ?? [], server: server)
         )
+    }
+}
+
+extension CastMember {
+    /// Actors only, in billing order. Someone with two roles is listed once.
+    static func all(_ people: [BaseItemPerson], server: URL) -> [CastMember] {
+        var seen = Set<String>()
+        return people.filter { $0.type == .actor || $0.type == .guestStar }.compactMap { person in
+            guard let id = person.id, let name = person.name, seen.insert(id).inserted else { return nil }
+            return CastMember(
+                id: id, name: name, role: person.role.flatMap { $0.isEmpty ? nil : $0 },
+                photo: ItemImage(server: server, id: id, type: "Primary", tag: person.primaryImageTag)
+            )
+        }
     }
 }
 

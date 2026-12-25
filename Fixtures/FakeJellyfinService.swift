@@ -64,6 +64,17 @@ struct FakeJellyfinService: JellyfinService {
         )
     }
 
+    func userName() async throws -> String { "Sam" }
+
+    func homeRows() async throws -> [HomeRow] {
+        let movies = try await movies()
+        guard !movies.isEmpty else { return [] }
+        return [
+            HomeRow(title: "Because You Watched Night Ferry", kind: .suggestion, items: Array(movies.suffix(6))),
+            HomeRow(title: "Mystery", kind: .genre, items: Array(movies.dropFirst(2).prefix(6))),
+        ]
+    }
+
     func movies() async throws -> [MediaItem] {
         switch mode {
         case .library, .signIn, .waiting: Self.library.map(Self.updated)
@@ -78,7 +89,7 @@ struct FakeJellyfinService: JellyfinService {
         if itemID == "Harbor Lights" { throw JellyfinError.cannotPlay }
         return PlaybackSource(
             itemID: itemID, sourceID: itemID, sessionID: "fake", url: try await FakeMovie.url(), method: .directPlay,
-            audioTracks: Self.audioTracks, audioTrackID: choices.audioTrackID ?? 1
+            audioTracks: Self.audioTracks, audioTrackID: choices.audioTrackID ?? 1, lowerBitrates: [10_000_000, 5_000_000]
         )
     }
 
@@ -88,9 +99,20 @@ struct FakeJellyfinService: JellyfinService {
         guard let item = try await movies().first(where: { $0.id == id }) else { throw JellyfinError.notJellyfin }
         return MovieDetails(
             item: item, rating: "PG-13", genres: ["Drama", "Mystery"],
-            versions: Self.versions(id)
+            versions: Self.versions(id), cast: Self.cast
         )
     }
+
+    func related(to id: String) async throws -> [MediaItem] {
+        try await movies().filter { $0.id != id }.suffix(8)
+    }
+
+    func movies(with person: CastMember) async throws -> [MediaItem] {
+        try await Array(movies().prefix(3))
+    }
+
+    private static let cast = [("Ada Fenwick", "Mara"), ("Tomas Reyl", "The Surveyor"), ("Ines Okafor", nil), ("Leo Brandt", "Captain")]
+        .map { CastMember(id: $0.0, name: $0.0, role: $0.1) }
 
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {
         Self.positions.withLock { $0[source.itemID] = report.seconds }

@@ -10,13 +10,20 @@ protocol JellyfinService: Sendable {
     func finishQuickConnect(_ request: QuickConnectRequest) async throws -> Session?
 
     func signIn(username: String, password: String) async throws -> Session
+    /// Who is signed in.
+    func userName() async throws -> String
     /// Ends the session on the server.
     func signOut() async throws
 
     func home() async throws -> HomeContent
+    /// More rows for Home, based on what has been watched. Slower than `home()`.
+    func homeRows() async throws -> [HomeRow]
     func movies() async throws -> [MediaItem]
     /// One movie with its current progress and everything its page shows.
     func details(_ id: String) async throws -> MovieDetails
+    /// Movies in the library like this one, best match first.
+    func related(to id: String) async throws -> [MediaItem]
+    func movies(with person: CastMember) async throws -> [MediaItem]
     func playback(for itemID: String, choices: PlaybackChoices) async throws -> PlaybackSource
     /// Changes only the signed-in user's own progress.
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws
