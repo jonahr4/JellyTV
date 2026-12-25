@@ -107,6 +107,9 @@ struct MovieDetailView: View {
                 if let version { ChoiceMenus(versions: details.versions, version: version, choices: $choices) }
             }
             .padding(.top, 12)
+            // Coming from above or below lands on Play, not on whichever button is closest.
+            .focusSection()
+            .defaultFocus($focus, .play, priority: .userInitiated)
         }
         .padding(.bottom, 20)
         .focusSection()
