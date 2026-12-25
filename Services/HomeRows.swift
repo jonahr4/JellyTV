@@ -9,7 +9,12 @@ struct LibraryMovie: Sendable {
 }
 
 struct HomeRow: Equatable, Sendable, Identifiable {
+    enum Kind: Sendable {
+        case suggestion, genre
+    }
+
     let title: String
+    let kind: Kind
     let items: [MediaItem]
     var id: String { title }
 }
@@ -31,7 +36,7 @@ enum HomeRows {
             let nearby = Set(rows.last?.items.map(\.id) ?? [])
             let items = row.items.filter { !nearby.contains($0.id) }
             guard items.count >= smallestRow, !rows.contains(where: { $0.title == row.title }) else { continue }
-            rows.append(HomeRow(title: row.title, items: Array(items.prefix(largestRow))))
+            rows.append(HomeRow(title: row.title, kind: row.kind, items: Array(items.prefix(largestRow))))
         }
         return rows
     }
@@ -56,7 +61,7 @@ enum HomeRows {
             let best = byGenre[genre]!.sorted { a, b in
                 (a.isWatched ? 0 : 1, a.rating, b.item.title) > (b.isWatched ? 0 : 1, b.rating, a.item.title)
             }
-            return HomeRow(title: genre, items: best.map(\.item))
+            return HomeRow(title: genre, kind: .genre, items: best.map(\.item))
         }
     }
 }

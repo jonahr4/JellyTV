@@ -58,6 +58,16 @@ final class AppModel {
     }
 }
 
+extension AppSettings {
+    /// Fake mode starts fresh and leaves the real settings alone.
+    static func live(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> AppSettings {
+        guard FakeJellyfinService.fromEnvironment(environment) != nil else { return AppSettings() }
+        let name = "com.jonahrothman.jellytv.fake"
+        UserDefaults.standard.removePersistentDomain(forName: name)
+        return AppSettings(store: UserDefaults(suiteName: name) ?? .standard)
+    }
+}
+
 extension AppModel {
     static func live(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> AppModel {
         guard let fake = FakeJellyfinService.fromEnvironment(environment) else {

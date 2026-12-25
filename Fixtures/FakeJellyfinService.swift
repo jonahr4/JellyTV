@@ -64,12 +64,14 @@ struct FakeJellyfinService: JellyfinService {
         )
     }
 
+    func userName() async throws -> String { "Sam" }
+
     func homeRows() async throws -> [HomeRow] {
         let movies = try await movies()
         guard !movies.isEmpty else { return [] }
         return [
-            HomeRow(title: "Because You Watched Night Ferry", items: Array(movies.suffix(6))),
-            HomeRow(title: "Mystery", items: Array(movies.dropFirst(2).prefix(6))),
+            HomeRow(title: "Because You Watched Night Ferry", kind: .suggestion, items: Array(movies.suffix(6))),
+            HomeRow(title: "Mystery", kind: .genre, items: Array(movies.dropFirst(2).prefix(6))),
         ]
     }
 
@@ -87,7 +89,7 @@ struct FakeJellyfinService: JellyfinService {
         if itemID == "Harbor Lights" { throw JellyfinError.cannotPlay }
         return PlaybackSource(
             itemID: itemID, sourceID: itemID, sessionID: "fake", url: try await FakeMovie.url(), method: .directPlay,
-            audioTracks: Self.audioTracks, audioTrackID: choices.audioTrackID ?? 1
+            audioTracks: Self.audioTracks, audioTrackID: choices.audioTrackID ?? 1, lowerBitrates: [10_000_000, 5_000_000]
         )
     }
 
