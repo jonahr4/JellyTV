@@ -113,6 +113,32 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(app.buttons["Subtitles"].exists)
     }
 
+    func testMoviePageLeadsToRelatedMoviesAndCast() {
+        let app = launch("library")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+        let remote = XCUIRemote.shared
+        focus("The Salt Road", app)
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Related"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        remote.press(.down)
+        Thread.sleep(forTimeInterval: 1)
+        capture("movie-related", app)
+        remote.press(.down)
+        Thread.sleep(forTimeInterval: 1)
+        capture("movie-cast", app)
+        let focused = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        XCTAssertTrue(focused.exists)
+        let person = focused.label
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts[person].waitForExistence(timeout: 10))
+        capture("person", app)
+        remote.press(.menu)
+        XCTAssertTrue(app.staticTexts["Cast"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(focused.label, person)
+    }
+
     func testUnplayableMovieExplainsItself() {
         let app = launch("library")
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
