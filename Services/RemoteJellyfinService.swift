@@ -91,6 +91,21 @@ struct RemoteJellyfinService: JellyfinService {
     }
 
     func movies() async throws -> [MediaItem] {
+        try await movies { _ in }
+    }
+
+    func movies(with person: CastMember) async throws -> [MediaItem] {
+        try await movies { $0.personIDs = [person.id] }
+    }
+
+    func related(to id: String) async throws -> [MediaItem] {
+        let result = try await send(Paths.getSimilarItems(
+            itemID: id, parameters: .init(userID: userID, limit: 20, fields: [.overview])
+        ))
+        return (result.items ?? []).filter { $0.type == nil || $0.type == .movie }.compactMap { MediaItem($0, server: url) }
+    }
+
+    private func movies(_ narrow: (inout Paths.GetItemsParameters) -> Void) async throws -> [MediaItem] {
         var query = Paths.GetItemsParameters()
         query.userID = userID
         query.isRecursive = true
@@ -100,6 +115,7 @@ struct RemoteJellyfinService: JellyfinService {
         query.fields = [.overview]
         // Lists each movie, even when the server groups them into collections.
         query.isCollapseBoxSetItems = false
+        narrow(&query)
         return try await (send(Paths.getItems(parameters: query)).items ?? []).compactMap { MediaItem($0, server: url) }
     }
 

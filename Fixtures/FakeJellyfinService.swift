@@ -88,9 +88,20 @@ struct FakeJellyfinService: JellyfinService {
         guard let item = try await movies().first(where: { $0.id == id }) else { throw JellyfinError.notJellyfin }
         return MovieDetails(
             item: item, rating: "PG-13", genres: ["Drama", "Mystery"],
-            versions: Self.versions(id)
+            versions: Self.versions(id), cast: Self.cast
         )
     }
+
+    func related(to id: String) async throws -> [MediaItem] {
+        try await movies().filter { $0.id != id }.suffix(8)
+    }
+
+    func movies(with person: CastMember) async throws -> [MediaItem] {
+        try await Array(movies().prefix(3))
+    }
+
+    private static let cast = [("Ada Fenwick", "Mara"), ("Tomas Reyl", "The Surveyor"), ("Ines Okafor", nil), ("Leo Brandt", "Captain")]
+        .map { CastMember(id: $0.0, name: $0.0, role: $0.1) }
 
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {
         Self.positions.withLock { $0[source.itemID] = report.seconds }

@@ -112,4 +112,24 @@ struct RemoteLibraryTests {
         #expect(versions[0].defaultAudioID == 1)
         #expect(versions[0].subtitles == [SubtitleTrack(id: 3, name: "English", language: "eng")])
     }
+
+    @Test func castListsActorsOnce() async throws {
+        StubServer.set(.json("""
+        {"Id":"1","People":[{"Id":"d","Name":"Director","Type":"Director"},
+        {"Id":"a","Name":"Ada","Role":"Mara","Type":"Actor","PrimaryImageTag":"t"},
+        {"Id":"a","Name":"Ada","Role":"Her Twin","Type":"Actor"},{"Id":"b","Name":"Ben","Role":"","Type":"Actor"}]}
+        """), for: host, path: "/Items/1")
+        let cast = try await service.details("1").cast
+        #expect(cast.map(\.name) == ["Ada", "Ben"])
+        #expect(cast.map(\.role) == ["Mara", nil])
+        #expect(cast[0].photo?.url.absoluteString == "http://\(host)/Items/a/Images/Primary?tag=t")
+        #expect(cast[1].photo == nil)
+    }
+
+    @Test func relatedShowsOnlyMovies() async throws {
+        StubServer.set(.json("""
+        {"Items":[{"Id":"2","Name":"Glass River","Type":"Movie"},{"Id":"3","Name":"A Show","Type":"Series"}]}
+        """), for: host, path: "/Items/1/Similar")
+        #expect(try await service.related(to: "1").map(\.title) == ["Glass River"])
+    }
 }

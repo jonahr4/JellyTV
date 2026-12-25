@@ -120,5 +120,7 @@ private final class ScriptedService: JellyfinService {
     func playback(for itemID: String, choices: PlaybackChoices) async throws -> PlaybackSource { throw JellyfinError.offline }
     func endJob(for source: PlaybackSource) async throws {}
     func details(_ id: String) async throws -> MovieDetails { throw JellyfinError.offline }
+    func related(to id: String) async throws -> [MediaItem] { [] }
+    func movies(with person: CastMember) async throws -> [MediaItem] { [] }
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {}
 }

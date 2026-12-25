@@ -17,6 +17,9 @@ protocol JellyfinService: Sendable {
     func movies() async throws -> [MediaItem]
     /// One movie with its current progress and everything its page shows.
     func details(_ id: String) async throws -> MovieDetails
+    /// Movies in the library like this one, best match first.
+    func related(to id: String) async throws -> [MediaItem]
+    func movies(with person: CastMember) async throws -> [MediaItem]
     func playback(for itemID: String, choices: PlaybackChoices) async throws -> PlaybackSource
     /// Changes only the signed-in user's own progress.
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws
