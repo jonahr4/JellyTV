@@ -1,17 +1,30 @@
 # Decisions
 
 ## 2026-12-24
-- **SwiftUI, tvOS 26 minimum.** Jonah believes he has the newest Apple TV. Confirm in Settings > General > About.
+- **SwiftUI, tvOS 26 minimum.** The Apple TV is a 4K (3rd generation, AppleTV14,1) on tvOS 27.2.1, checked when it was paired.
 - **XcodeGen.** `project.yml` is the source of truth and the Xcode project is not committed.
 - **Jellyfin SDK.** `jellyfin-sdk-swift` is pinned to 3.3.0, which was generated for Jellyfin 12.1. It is MPL-2.0 and used unmodified. `Get`, which it already uses, is listed too so the app can read its status code errors. Packages they bring in are not pinned, because the lock file lives in the generated project.
 - **Jellyfin 12.1 is the oldest supported server.** Newer versions are allowed so a server update doesn't lock the app out.
 - **Fake artwork is drawn in code.** This avoids licensing questions and downloads.
 - **Dedicated simulator named "JellyTV Test".** Keeps this project from disturbing other simulators.
+- **Apple's own player.** Movies open in AVKit's standard tvOS player. Jellyfin gets an exact list of what Apple TV 4K can open and picks direct play when it can. The method used goes to the log, not the screen.
+- **MKV plays through HLS.** Jellyfin repackages the file and copies the video as it is. Audio the Apple TV can't use, such as DTS, becomes another track or Dolby Digital Plus 5.1.
+- **Progress goes to Jellyfin every 10 seconds,** and on start, pause, seek, and stop. Every report has a position, because Jellyfin marks a movie watched when a stop doesn't. Jellyfin decides when a movie counts as watched.
+- **Audio menu.** Jellyfin puts one audio track in a prepared stream, so the player gets an extra menu that asks for another and keeps the position. Directly played files use the player's own menu.
+- **Dolby first, then AAC.** With some files, Jellyfin's first piece of video is empty when the audio is AC3 or EAC3, and the player gives up. If a prepared stream fails before it starts, the app asks once more with AAC. That should keep 5.1 but loses Atmos. The cause on the server is not confirmed.
+- **Text subtitles are requested as separate tracks.** The app asks for none to start with, and Jellyfin 12.1 then leaves them all out of the stream unless the address says `SubtitleMethod=Hls`.
+- **Subtitle timing is corrected in the app.** Jellyfin marks every subtitle piece with a 10 second offset that fits MPEG-TS streams, not the fMP4 ones used here, so lines showed 10 seconds late. Apple's player showed nothing without the mark, and refuses subtitle text handed over by the app. So `StreamPlaylists` edits the playlist to ask for one piece counted from 10 seconds in, which cancels the offset. Tradeoffs: lines that end in the first 10 seconds are lost, and subtitles already stored as WebVTT may still be late, because Jellyfin doesn't shift those. Remove this if Jellyfin fixes the offset.
+- **HDR needs an HDR screen.** For HDR movies, Jellyfin offers the original plus versions it re-encodes to SDR. The simulator can't show HDR, picks an SDR one, and fails with -12927, which seems to mean the picture is still HDR which happens when tone mapping is off in Jellyfin. Offering only the original (-11868) and hiding its HDR label (-12927) failed too, so the app leaves the list alone. HDR can only be tested on the real Apple TV, and a TV without HDR would probably need tone mapping turned on in Jellyfin.
+- **Subtitle files next to a movie** make the app ask for a prepared stream, because the player can't see them otherwise. The video is still copied.
+- **Picture subtitles are not offered.** They would have to be drawn onto the video, which means re-encoding it. That is slow for 4K, and HDR colors would be wrong without tone mapping.
+- **HEVC must be tagged hvc1 or dvh1.** Apple's player refuses other tags. Jellyfin 12.1 fixes the tag without re-encoding.
+- **Dolby Vision profile 7 plays as HDR10.** Apple TV can't use its second layer.
 - **Sessions live in the Keychain.** They stay on one Apple TV and are never synced. The device ID is kept after signing out, so Jellyfin doesn't list the same Apple TV twice.
 - **Simulator builds are signed locally.** The Keychain refuses unsigned apps. This needs no Apple account or signing files.
 - **Public repo, hosted runners.** GitHub's standard `xcode-27` runner is free for public repos and has the same Xcode and tvOS versions as the MacBook. This replaces the plan to build on the Mac mini, which would be unsafe for a public repo.
 - **Private notes stay local.** `docs/private/` and design reference images are ignored by git.
 - **Plain HTTP is allowed.** The app connects straight to the server over a private network, so `App/Info.plist` sets `NSAllowsArbitraryLoads`. In the tvOS 27.2 simulator, `NSAllowsLocalNetworking` alone did not allow the connection. A narrower exception would put server details in this public repo. The tradeoff is that Apple's HTTPS requirement is off for every address, so the app should only contact the server typed in at sign-in. App Store review would ask for a justification.
+- **Signing uses a local file.** `make device` reads the Apple team ID from `.env.local`, which git ignores, and passes it to Xcode. The project stays unsigned, so the simulator and GitHub builds need no account.
 
 ## Open
 - Which GitHub identity opens PRs

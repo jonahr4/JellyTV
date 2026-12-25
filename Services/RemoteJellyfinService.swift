@@ -2,28 +2,32 @@ import Foundation
 import Get
 import JellyfinAPI
 
-/// Talks to a real server. SDK types stay inside this file.
+/// Talks to a real server. SDK types stay inside this folder.
 struct RemoteJellyfinService: JellyfinService {
     static let oldestSupportedVersion = "12.1"
 
-    private let client: JellyfinClient
-    private let url: URL
+    let client: JellyfinClient
+    let url: URL
+    let userID: String?
+    let deviceID: String
     private let onSessionEnded: @Sendable () -> Void
 
     /// `onSessionEnded` runs when the server stops accepting the token.
     init(
         url: URL,
         deviceID: String,
-        accessToken: String? = nil,
+        user: Session? = nil,
         session: URLSessionConfiguration = .server,
         onSessionEnded: @escaping @Sendable () -> Void = {}
     ) {
         self.url = url
+        userID = user?.userID
+        self.deviceID = deviceID
         self.onSessionEnded = onSessionEnded
         client = JellyfinClient(
             configuration: .init(
                 url: url,
-                accessToken: accessToken,
+                accessToken: user?.accessToken,
                 client: "JellyTV",
                 deviceName: "Apple TV",
                 deviceID: deviceID,
@@ -74,11 +78,29 @@ struct RemoteJellyfinService: JellyfinService {
     }
 
     func home() async throws -> HomeContent {
-        throw JellyfinError.notSignedIn
+        async let resume = send(Paths.getResumeItems(parameters: .init(
+            userID: userID, limit: 20, fields: [.overview], mediaTypes: [.video], includeItemTypes: [.movie]
+        )))
+        async let latest = send(Paths.getLatestMedia(parameters: .init(
+            userID: userID, fields: [.overview], includeItemTypes: [.movie], limit: 20
+        )))
+        return try await HomeContent(
+            continueWatching: (resume.items ?? []).compactMap(MediaItem.init),
+            recentlyAdded: latest.compactMap(MediaItem.init)
+        )
     }
 
     func movies() async throws -> [MediaItem] {
-        throw JellyfinError.notSignedIn
+        var query = Paths.GetItemsParameters()
+        query.userID = userID
+        query.isRecursive = true
+        query.includeItemTypes = [.movie]
+        query.sortBy = [.sortName]
+        query.sortOrder = [.ascending]
+        query.fields = [.overview]
+        // Lists each movie, even when the server groups them into collections.
+        query.isCollapseBoxSetItems = false
+        return try await (send(Paths.getItems(parameters: query)).items ?? []).compactMap(MediaItem.init)
     }
 
     private func session(from result: AuthenticationResult) throws -> Session {
@@ -87,13 +109,13 @@ struct RemoteJellyfinService: JellyfinService {
     }
 
     /// `errors` gives a status code a meaning specific to this request.
-    private func send<T: Decodable & Sendable>(
+    func send<T: Decodable & Sendable>(
         _ request: Request<T>, errors: [Int: JellyfinError] = [:]
     ) async throws -> T {
         try await perform(errors: errors) { try await client.send(request).value }
     }
 
-    private func perform<T>(errors: [Int: JellyfinError] = [:], _ work: () async throws -> T) async throws -> T {
+    func perform<T>(errors: [Int: JellyfinError] = [:], _ work: () async throws -> T) async throws -> T {
         do {
             return try await work()
         } catch APIError.unacceptableStatusCode(let status) where errors[status] != nil {

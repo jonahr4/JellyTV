@@ -25,6 +25,6 @@ struct HomeView: View {
                 .scrollClipDisabled()
             }
         }
-        .navigationDestination(for: MediaItem.self) { MovieDetailView(item: $0) }
+        .navigationDestination(for: MediaItem.self) { MovieDetailView(item: $0, service: service) }
     }
 }
