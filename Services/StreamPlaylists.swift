@@ -1,4 +1,5 @@
 @preconcurrency import AVFoundation
+import Synchronization
 
 /// Corrects subtitle timing by handing the player edited copies of Jellyfin's playlists.
 ///
@@ -10,6 +11,8 @@ final class StreamPlaylists: NSObject, AVAssetResourceLoaderDelegate, Sendable {
     /// A scheme the player doesn't know makes it ask this class instead.
     private static let prefix = "jellytv-"
     private let session: URLSession
+    /// Where each subtitle track's playlist is, in the order the player lists them.
+    private let subtitlePlaylists = Mutex<[URL]>([])
 
     init(session: URLSession = .shared) {
         self.session = session
@@ -27,12 +30,14 @@ final class StreamPlaylists: NSObject, AVAssetResourceLoaderDelegate, Sendable {
     ) -> Bool {
         guard let routed = request.request.url, let url = Self.original(routed) else { return false }
         nonisolated(unsafe) let request = request
-        Task { @MainActor [session] in
+        Task { @MainActor in
             do {
                 let (data, response) = try await session.data(from: url)
                 guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
                 guard !request.isCancelled else { return }
                 let text = String(decoding: data, as: UTF8.self)
+                let tracks = Self.subtitlePlaylists(in: text, from: url)
+                if !tracks.isEmpty { self.subtitlePlaylists.withLock { $0 = tracks } }
                 let edited = Data(Self.edited(text, from: url).utf8)
                 request.contentInformationRequest?.contentType = "public.m3u-playlist"
                 request.contentInformationRequest?.contentLength = Int64(edited.count)
@@ -46,6 +51,25 @@ final class StreamPlaylists: NSObject, AVAssetResourceLoaderDelegate, Sendable {
             }
         }
         return true
+    }
+
+    /// Waits until the server can hand over a track's text right away.
+    ///
+    /// The first time, Jellyfin reads the whole movie to pull out its subtitles, which can take over a minute. The
+    /// player would hold the movie back for that.
+    func prepareSubtitles(_ index: Int) async {
+        let tracks = subtitlePlaylists.withLock { $0 }
+        guard tracks.indices.contains(index), let (data, _) = try? await session.data(from: tracks[index]) else { return }
+        let playlist = Self.edited(String(decoding: data, as: UTF8.self), from: tracks[index])
+        guard let piece = playlist.split(separator: "\n").first(where: { !$0.hasPrefix("#") }),
+              let url = URL(string: String(piece)) else { return }
+        _ = try? await session.data(for: URLRequest(url: url, timeoutInterval: 600))
+    }
+
+    static func subtitlePlaylists(in playlist: String, from url: URL) -> [URL] {
+        playlist.split(separator: "\n").filter { $0.hasPrefix("#EXT-X-MEDIA:") && $0.contains("TYPE=SUBTITLES") }.compactMap {
+            $0.firstMatch(of: /URI="([^"]+)"/).map { complete(String($0.1), from: url) }
+        }
     }
 
     static func edited(_ playlist: String, from url: URL) -> String {

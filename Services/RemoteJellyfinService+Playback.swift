@@ -3,37 +3,38 @@ import Get
 import JellyfinAPI
 
 extension RemoteJellyfinService {
-    func playback(for itemID: String, audioTrackID: Int?, simpleAudio: Bool) async throws -> PlaybackSource {
+    func playback(for itemID: String, choices: PlaybackChoices) async throws -> PlaybackSource {
         let response = try await playbackInfo(
-            for: itemID, audioTrackID: audioTrackID, allowsDirectPlay: audioTrackID == nil && !simpleAudio,
-            simpleAudio: simpleAudio
+            for: itemID, choices: choices, allowsDirectPlay: choices.audioTrackID == nil && !choices.simpleAudio
         )
         if let media = response.mediaSources?.first(where: { $0.isSupportsDirectPlay == true }), let id = media.id {
             guard Self.hasSeparateSubtitles(media) else {
                 return PlaybackSource(
                     itemID: itemID, sourceID: id, sessionID: response.playSessionID,
-                    url: directURL(itemID: itemID, media: media, sessionID: response.playSessionID), method: .directPlay
+                    url: directURL(itemID: itemID, media: media, sessionID: response.playSessionID), method: .directPlay,
+                    lowerBitrates: Self.lowerBitrates(media)
                 )
             }
             // The player can't see subtitle files next to the movie. A repackaged stream includes them.
-            let repackaged = try await playbackInfo(for: itemID, audioTrackID: nil, allowsDirectPlay: false)
+            let repackaged = try await playbackInfo(for: itemID, choices: choices, allowsDirectPlay: false)
             return try stream(from: repackaged, itemID: itemID)
         }
         return try stream(from: response, itemID: itemID)
     }
 
     private func playbackInfo(
-        for itemID: String, audioTrackID: Int?, allowsDirectPlay: Bool, simpleAudio: Bool = false
+        for itemID: String, choices: PlaybackChoices, allowsDirectPlay: Bool
     ) async throws -> PlaybackInfoResponse {
+        let maxBitrate = choices.maxBitrate ?? AppleTVProfile.maxBitrate
         let response = try await send(Paths.getPostedPlaybackInfo(itemID: itemID, PlaybackInfoDto(
-            audioStreamIndex: audioTrackID,
-            deviceProfile: AppleTVProfile.device(simpleAudio: simpleAudio),
+            audioStreamIndex: choices.audioTrackID,
+            deviceProfile: AppleTVProfile.device(simpleAudio: choices.simpleAudio, maxBitrate: maxBitrate),
             enableDirectPlay: allowsDirectPlay,
             enableDirectStream: true,
             enableTranscoding: true,
-            maxStreamingBitrate: AppleTVProfile.maxBitrate,
+            maxStreamingBitrate: maxBitrate,
             // Without this, Jellyfin ignores the audio and subtitle choices. A movie's main file shares its ID.
-            mediaSourceID: itemID,
+            mediaSourceID: choices.versionID ?? itemID,
             // Off to start. A default picture subtitle would otherwise force a re-encode.
             subtitleStreamIndex: -1,
             userID: userID
@@ -49,15 +50,17 @@ extension RemoteJellyfinService {
               let url = client.url(path: path).map(Self.listingSubtitles)
         else { throw JellyfinError.cannotPlay }
         let reasons = Self.reasons(in: url)
-        let audio = (media.mediaStreams ?? []).filter { $0.type == .audio }
         return PlaybackSource(
             itemID: itemID, sourceID: sourceID, sessionID: response.playSessionID, url: url,
             method: reasons.allSatisfy(Self.keepsVideo) ? .repackaged : .transcoded, reasons: reasons,
-            audioTracks: audio.compactMap { stream in
-                stream.index.map { AudioTrack(id: $0, name: stream.displayTitle ?? stream.language ?? "Track \($0)") }
-            },
-            audioTrackID: media.defaultAudioStreamIndex
+            audioTracks: AudioTrack.all(in: media),
+            audioTrackID: media.defaultAudioStreamIndex,
+            lowerBitrates: Self.lowerBitrates(media)
         )
+    }
+
+    private static func lowerBitrates(_ media: MediaSourceInfo) -> [Int] {
+        StreamingQuality.lower(than: media.bitrate, isHDR: MovieVersion(media)?.dynamicRange != nil)
     }
 
     private static func hasSeparateSubtitles(_ media: MediaSourceInfo) -> Bool {
@@ -82,7 +85,8 @@ extension RemoteJellyfinService {
             return try await perform { _ = try await client.send(Paths.reportPlaybackStopped(info)) }
         }
         let info = PlaybackStateInfo(
-            canSeek: true, isPaused: report.isPaused, itemID: source.itemID, mediaSourceID: source.sourceID,
+            // Lets Jellyfin remember the choice for next time.
+            audioStreamIndex: source.audioTrackID, canSeek: true, isPaused: report.isPaused, itemID: source.itemID, mediaSourceID: source.sourceID,
             playMethod: source.method.reported, playSessionID: source.sessionID, positionTicks: ticks
         )
         let request = report.event == .started ? Paths.reportPlaybackStart(info) : Paths.reportPlaybackProgress(info)
