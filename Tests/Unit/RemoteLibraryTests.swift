@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 @testable import JellyTV
 
 struct RemoteLibraryTests {
@@ -42,5 +43,34 @@ struct RemoteLibraryTests {
         StubServer.set(.failure(.cannotConnectToHost), for: host, path: "/UserItems/Resume")
         StubServer.set(.failure(.cannotConnectToHost), for: host, path: "/Items/Latest")
         await #expect(throws: JellyfinError.offline) { try await service.home() }
+    }
+
+    @Test func artworkUsesTheServersTags() async throws {
+        StubServer.set(.json("""
+        {"Items":[{"Id":"1","ImageTags":{"Primary":"p","Thumb":"t"},"BackdropImageTags":["b","c"]},
+        {"Id":"2","BackdropImageTags":["b"]},{"Id":"3","ImageTags":{},"BackdropImageTags":[]}]}
+        """), for: host, path: "/Items")
+        let movies = try await service.movies()
+        #expect(movies[0].poster?.url.absoluteString == "http://\(host)/Items/1/Images/Primary?tag=p")
+        #expect(movies[0].wideImage?.url.absoluteString == "http://\(host)/Items/1/Images/Thumb?tag=t")
+        #expect(movies[0].backdrop?.url.absoluteString == "http://\(host)/Items/1/Images/Backdrop?tag=b")
+        #expect(movies[1].poster == nil)
+        #expect(movies[1].wideImage == movies[1].backdrop)
+        #expect(movies[2].poster == nil && movies[2].wideImage == nil && movies[2].backdrop == nil)
+        // The token must never end up in a cached address.
+        #expect(movies[0].poster?.url.absoluteString.contains("token") == false)
+        #expect(movies[0].poster?.filling(width: 500, height: 750).query() == "tag=p&fillWidth=500&fillHeight=750&quality=90")
+    }
+
+    @Test @MainActor func imagesAreDownloadedOnce() async throws {
+        let url = try #require(URL(string: "http://\(host)/picture"))
+        let store = ImageStore(configuration: .stubbed)
+        #expect(await store.image(url) == nil)
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 6)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 6)) }
+        StubServer.set(.data(picture), for: host, path: "/picture")
+        let first = try #require(await store.image(url))
+        StubServer.set(.status(404), for: host, path: "/picture")
+        #expect(store.cached(url) === first)
+        #expect(await store.image(url) === first)
     }
 }

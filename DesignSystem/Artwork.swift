@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Draws stand-in artwork from an item's title. Phase 1 replaces this with server images.
+/// The server's artwork for an item, or drawn artwork when there is none.
 struct Artwork: View {
     enum Shape {
         case poster, wide, largePoster
@@ -16,6 +16,29 @@ struct Artwork: View {
 
     let item: MediaItem
     let shape: Shape
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        Group {
+            if let image = shape == .wide ? item.wideImage : item.poster {
+                let size = shape.size
+                ServerImage(url: image.filling(width: Int(size.width * scale), height: Int(size.height * scale))) {
+                    DrawnArtwork(item: item, shape: shape)
+                }
+            } else {
+                DrawnArtwork(item: item, shape: shape)
+            }
+        }
+        .frame(width: shape.size.width, height: shape.size.height)
+        .clipped()
+        .accessibilityHidden(true)
+    }
+}
+
+/// Stand-in artwork made from an item's title.
+private struct DrawnArtwork: View {
+    let item: MediaItem
+    let shape: Artwork.Shape
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -33,7 +56,6 @@ struct Artwork: View {
         }
         .frame(width: shape.size.width, height: shape.size.height)
         .clipped()
-        .accessibilityHidden(true)
     }
 
     private var palette: (background: Color, accent: Color, ink: Color) {

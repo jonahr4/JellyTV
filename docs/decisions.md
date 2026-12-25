@@ -5,7 +5,8 @@
 - **XcodeGen.** `project.yml` is the source of truth and the Xcode project is not committed.
 - **Jellyfin SDK.** `jellyfin-sdk-swift` is pinned to 3.3.0, which was generated for Jellyfin 12.1. It is MPL-2.0 and used unmodified. `Get`, which it already uses, is listed too so the app can read its status code errors. Packages they bring in are not pinned, because the lock file lives in the generated project.
 - **Jellyfin 12.1 is the oldest supported server.** Newer versions are allowed so a server update doesn't lock the app out.
-- **Fake artwork is drawn in code.** This avoids licensing questions and downloads.
+- **Fake artwork is drawn in code.** This avoids licensing questions and downloads. Real movies without artwork use it too.
+- **Artwork is cached on the Apple TV.** Each picture is asked for at the size it is shown and kept until the server's tag for it changes, so there is nothing to refresh. Jellyfin serves pictures without a token, so none is saved with them. A small loader replaces SwiftUI's own, which reloads pictures as rows scroll.
 - **Dedicated simulator named "JellyTV Test".** Keeps this project from disturbing other simulators.
 - **Apple's own player.** Movies open in AVKit's standard tvOS player. Jellyfin gets an exact list of what Apple TV 4K can open and picks direct play when it can. The method used goes to the log, not the screen.
 - **MKV plays through HLS.** Jellyfin repackages the file and copies the video as it is. Audio the Apple TV can't use, such as DTS, becomes another track or Dolby Digital Plus 5.1.

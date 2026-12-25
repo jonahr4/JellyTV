@@ -85,8 +85,8 @@ struct RemoteJellyfinService: JellyfinService {
             userID: userID, fields: [.overview], includeItemTypes: [.movie], limit: 20
         )))
         return try await HomeContent(
-            continueWatching: (resume.items ?? []).compactMap(MediaItem.init),
-            recentlyAdded: latest.compactMap(MediaItem.init)
+            continueWatching: (resume.items ?? []).compactMap { MediaItem($0, server: url) },
+            recentlyAdded: latest.compactMap { MediaItem($0, server: url) }
         )
     }
 
@@ -100,7 +100,7 @@ struct RemoteJellyfinService: JellyfinService {
         query.fields = [.overview]
         // Lists each movie, even when the server groups them into collections.
         query.isCollapseBoxSetItems = false
-        return try await (send(Paths.getItems(parameters: query)).items ?? []).compactMap(MediaItem.init)
+        return try await (send(Paths.getItems(parameters: query)).items ?? []).compactMap { MediaItem($0, server: url) }
     }
 
     private func session(from result: AuthenticationResult) throws -> Session {

@@ -67,7 +67,7 @@ extension RemoteJellyfinService {
     }
 
     func movie(_ id: String) async throws -> MediaItem {
-        guard let item = try await MediaItem(send(Paths.getItem(itemID: id, userID: userID))) else {
+        guard let item = try await MediaItem(send(Paths.getItem(itemID: id, userID: userID)), server: url) else {
             throw JellyfinError.notJellyfin
         }
         return item
