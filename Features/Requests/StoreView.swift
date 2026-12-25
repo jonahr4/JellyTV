@@ -44,6 +44,7 @@ enum SeerrMessage {
     static func text(for error: any Error) -> String {
         switch error {
         case RequestError.notSeerr: "Something answered, but it isn't Seerr."
+        case RequestError.notSetUp: "Seerr isn't linked to Jellyfin yet. Finish its setup in a web browser, then try again."
         case RequestError.notAllowed: "Your Jellyfin account isn't allowed to do this in Seerr."
         case RequestError.alreadyRequested: "This was already requested."
         case RequestError.limitReached: "You've reached your request limit."

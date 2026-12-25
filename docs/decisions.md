@@ -29,6 +29,8 @@
 - **Home rows are put together in the app.** Jellyfin suggests rows from what was watched. The app mixes in genres, most watched first, and drops small rows and movies that just appeared in a row above. It reads the whole movie list to do this, which is fine for one person's library.
 - **Quality choices only go down, and not for HDR.** Anything below Original makes the server re-encode the video. HDR colors would be wrong without tone mapping, and the app can't tell whether it is on. If a lower quality fails, the app returns to Original at the same place.
 - **Movies start before their subtitles are ready.** The first time, Jellyfin reads the whole MKV to pull out its subtitles. One movie waited 65 seconds for that. The app starts the movie without them, asks the server to prepare them, and turns them on when they arrive.
+- **Requests go through Seerr only.** It passes them on to whatever finds the movies, so the app needs no other addresses or keys. It is off until someone adds an address in Settings. Seerr asks Jellyfin for a Quick Connect code and the app approves it with the session it already has, so there is no password to type and nothing extra to store. Posters come through Seerr too, so the Apple TV only talks to addresses someone typed in.
+- **Settings lists are built by hand.** SwiftUI's picker opened an empty page on tvOS 27, and its menu style leaves out the title.
 
 ## Open
 - Which GitHub identity opens PRs

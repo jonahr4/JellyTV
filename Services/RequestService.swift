@@ -59,6 +59,8 @@ enum RequestError: Error, Equatable {
     case offline
     /// Something answered, but it isn't Seerr.
     case notSeerr
+    /// Seerr hasn't been linked to Jellyfin yet.
+    case notSetUp
     /// Signed in, but this person can't use it, or can't request.
     case notAllowed
     case alreadyRequested

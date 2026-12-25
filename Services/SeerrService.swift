@@ -26,7 +26,8 @@ actor SeerrService: RequestService {
             _ = try await send("status", signsIn: false)
             throw RequestError.notSeerr
         }
-        guard info.initialized else { throw RequestError.notSeerr }
+        // Seerr's number for having no media server.
+        guard info.initialized, info.mediaServerType != 4 else { throw RequestError.notSetUp }
         try await signIn()
     }
 
@@ -163,6 +164,7 @@ actor SeerrService: RequestService {
         case 401: throw RequestError.notAllowed
         case 403:
             let text = String(decoding: data, as: UTF8.self).lowercased()
+            if text.contains("initial setup") { throw RequestError.notSetUp }
             throw text.contains("quota") ? RequestError.limitReached : .notAllowed
         case 409: throw RequestError.alreadyRequested
         case 500...: throw RequestError.offline
@@ -223,6 +225,7 @@ private extension String {
 
 private struct PublicSettings: Decodable {
     let initialized: Bool
+    let mediaServerType: Int?
 }
 
 private struct Code: Decodable {

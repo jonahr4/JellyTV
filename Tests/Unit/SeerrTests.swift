@@ -11,7 +11,7 @@ struct SeerrTests {
     }
 
     private func service(approve: @escaping @Sendable (String) async throws -> Void = { _ in }) -> SeerrService {
-        answer("settings/public", .json(#"{"initialized":true}"#))
+        answer("settings/public", .json(#"{"initialized":true,"mediaServerType":2}"#))
         answer("auth/jellyfin/quickconnect/initiate", .json(#"{"code":"123456","secret":"s"}"#))
         answer("auth/jellyfin/quickconnect/authenticate", .json("{}"))
         return SeerrService(server: URL(string: "http://\(host)/")!, configuration: .stubbed, approve: approve)
@@ -33,6 +33,9 @@ struct SeerrTests {
         answer("settings/public", .json("<html>"))
         answer("status", .json("<html>"))
         await #expect(throws: RequestError.notSeerr) { try await other.connect() }
+
+        answer("settings/public", .json(#"{"initialized":true,"mediaServerType":4}"#))
+        await #expect(throws: RequestError.notSetUp) { try await other.connect() }
 
         answer("settings/public", .failure(.cannotConnectToHost))
         answer("status", .failure(.cannotConnectToHost))
