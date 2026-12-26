@@ -64,7 +64,6 @@ final class NavigationTests: XCTestCase {
         let app = launch("library")
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
         let remote = XCUIRemote.shared
-        let start = app.buttons["Copper Sky"].firstMatch.frame
         focus("Copper Sky", app)
         remote.press(.select)
         let play = app.buttons["Play"]
@@ -82,8 +81,13 @@ final class NavigationTests: XCTestCase {
         remote.press(.menu)
         XCTAssertTrue(resume.waitForNonExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 2)
-        // It moved up from Recently Added to the row above.
-        XCTAssertLessThan(app.buttons["Copper Sky"].firstMatch.frame.midY, start.minY)
+        // It moved up from Recently Added to the first row.
+        for _ in 0..<2 {
+            remote.press(.up)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        XCTAssertTrue(app.staticTexts["Next Up"].exists)
+        XCTAssertLessThan(app.buttons["Copper Sky"].firstMatch.frame.midY, app.staticTexts["Next Up"].frame.minY)
     }
 
     func testChoosingAVersionUpdatesTheMenus() {
@@ -139,6 +143,87 @@ final class NavigationTests: XCTestCase {
         XCTAssertEqual(focused.label, person)
     }
 
+    func testShowLeadsToSeasonsAndEpisodes() {
+        let app = launch("library")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+        let remote = XCUIRemote.shared
+        remote.press(.up)
+        for _ in 0..<2 { remote.press(.right) }
+        XCTAssertTrue(app.buttons["Saltwater County"].waitForExistence(timeout: 10))
+        capture("shows", app)
+        focus("The Cartographers", app)
+        remote.press(.select)
+        // Six episodes are watched, and the next one is started.
+        let play = app.buttons["Resume S2, E1"]
+        XCTAssertTrue(play.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["1. New Ink"].waitForExistence(timeout: 10))
+        capture("show-detail", app)
+        remote.press(.down)
+        focus("Season 1", app)
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["1. The Blank Page"].waitForExistence(timeout: 10))
+        remote.press(.down)
+        capture("show-episodes", app)
+        focus("2. True North", app)
+        remote.press(.select)
+        let episode = app.staticTexts["detail.episode"]
+        XCTAssertTrue(episode.waitForExistence(timeout: 10))
+        XCTAssertEqual(episode.label, "True North")
+        // The show is one step back, so there's no button for it.
+        XCTAssertFalse(app.buttons["Go to Show"].exists)
+        capture("episode-detail", app)
+        remote.press(.menu)
+        XCTAssertTrue(episode.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["2. True North"].hasFocus)
+    }
+
+    func testEpisodeOnHomeLeadsToItsShow() {
+        let app = launch("library")
+        XCTAssertTrue(app.staticTexts["Next Up"].waitForExistence(timeout: 20))
+        focus("Small Hours", app)
+        capture("home-next-up", app)
+        XCUIRemote.shared.press(.select)
+        let show = app.buttons["Go to Show"]
+        XCTAssertTrue(show.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["detail.episode"].label, "The Night Bus")
+        Thread.sleep(forTimeInterval: 1)
+        // Past the version, audio, and subtitle menus, which don't report focus to tests.
+        for _ in 0..<4 {
+            XCUIRemote.shared.press(.right)
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        capture("episode-from-home", app)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.buttons["Play S1, E2"].waitForExistence(timeout: 10))
+    }
+
+    func testNextEpisodeIsOfferedNearTheEnd() {
+        let app = launch("library")
+        XCTAssertTrue(app.staticTexts["Next Up"].waitForExistence(timeout: 20))
+        let remote = XCUIRemote.shared
+        focus("Small Hours", app)
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["detail.episode"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        remote.press(.select)
+        // The fake episode lasts a minute, and the button comes up halfway.
+        Thread.sleep(forTimeInterval: 38)
+        capture("next-episode", app)
+        remote.press(.select)
+        Thread.sleep(forTimeInterval: 4)
+        XCTAssertFalse(app.staticTexts["Can't Play This Episode"].exists)
+        let episode = app.staticTexts["detail.episode"]
+        for _ in 0..<3 where !(episode.exists && episode.isHittable) {
+            remote.press(.menu)
+            Thread.sleep(forTimeInterval: 2)
+        }
+        capture("next-episode-closed", app)
+        // Back past the episode, Home has moved on too.
+        remote.press(.menu)
+        Thread.sleep(forTimeInterval: 2)
+        capture("next-episode-home", app)
+    }
+
     func testUnplayableMovieExplainsItself() {
         let app = launch("library")
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
@@ -160,7 +245,7 @@ final class NavigationTests: XCTestCase {
 
     func testEmptyLibraryExplainsItself() {
         let app = launch("empty")
-        XCTAssertTrue(app.staticTexts["No Movies Yet"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Nothing Here Yet"].waitForExistence(timeout: 20))
         capture("empty", app)
     }
 
@@ -185,7 +270,7 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
 
         remote.press(.up)
-        for _ in 0..<4 { remote.press(.right) }
+        for _ in 0..<5 { remote.press(.right) }
         XCTAssertTrue(app.descendants(matching: .any)["setting.Quality"].firstMatch.waitForExistence(timeout: 10))
         capture("settings", app)
         // Choosing something has to stick and leave focus in Settings.
@@ -237,8 +322,11 @@ final class NavigationTests: XCTestCase {
     private func focus(_ title: String, _ app: XCUIApplication) {
         let card = app.buttons[title].firstMatch
         let focused = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
-        for _ in 0..<15 where !card.hasFocus {
-            if focused.exists {
+        for _ in 0..<20 where !(card.exists && card.hasFocus) {
+            if !card.exists {
+                // Rows further down aren't there until they are close to the screen.
+                XCUIRemote.shared.press(.down)
+            } else if focused.exists {
                 let (from, to) = (focused.frame, card.frame)
                 if from.midY < to.minY {
                     XCUIRemote.shared.press(.down)

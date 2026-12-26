@@ -135,7 +135,7 @@ struct RemoteLibraryTests {
         StubServer.set(.json("""
         {"Items":[{"Id":"2","Name":"Glass River","Type":"Movie"},{"Id":"3","Name":"A Show","Type":"Series"}]}
         """), for: host, path: "/Items/1/Similar")
-        #expect(try await service.related(to: "1").map(\.title) == ["Glass River"])
+        #expect(try await service.related(to: MediaItem(id: "1", title: "", year: nil, runtimeMinutes: nil, overview: "")).map(\.title) == ["Glass River"])
     }
 
     @Test func homeRowsUseRecommendationsAndGenres() async throws {

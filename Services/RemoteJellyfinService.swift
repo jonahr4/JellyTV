@@ -83,14 +83,24 @@ struct RemoteJellyfinService: JellyfinService {
 
     func home() async throws -> HomeContent {
         async let resume = send(Paths.getResumeItems(parameters: .init(
-            userID: userID, limit: 20, fields: [.overview], mediaTypes: [.video], includeItemTypes: [.movie]
+            userID: userID, limit: 20, fields: [.overview], mediaTypes: [.video], includeItemTypes: [.movie, .episode]
         )))
         async let latest = send(Paths.getLatestMedia(parameters: .init(
             userID: userID, fields: [.overview], includeItemTypes: [.movie], limit: 20
         )))
+        async let nextUp = nextUp()
+        async let newShows = items {
+            $0.includeItemTypes = [.series]
+            $0.sortBy = [.dateLastContentAdded]
+            $0.sortOrder = [.descending]
+            $0.limit = 20
+        }
+        // Home still works for movies when the show rows can't load.
         return try await HomeContent(
             continueWatching: (resume.items ?? []).compactMap { MediaItem($0, server: url) },
-            recentlyAdded: latest.compactMap { MediaItem($0, server: url) }
+            nextUp: (try? nextUp) ?? [],
+            recentlyAdded: latest.compactMap { MediaItem($0, server: url) },
+            newShows: ((try? newShows) ?? []).compactMap { MediaItem($0, server: url) }
         )
     }
 
@@ -98,7 +108,10 @@ struct RemoteJellyfinService: JellyfinService {
         async let recommended = send(Paths.getMovieRecommendations(parameters: .init(
             userID: userID, fields: [.overview], categoryLimit: 6, itemLimit: HomeRows.largestRow
         )))
-        async let library = items { $0.fields = [.overview, .genres] }
+        async let library = items {
+            $0.includeItemTypes = [.movie, .series]
+            $0.fields = [.overview, .genres]
+        }
         // Genres still work when the server can't recommend anything.
         let suggestions = ((try? await recommended) ?? []).compactMap { row -> HomeRow? in
             guard let title = row.title else { return nil }
@@ -108,7 +121,7 @@ struct RemoteJellyfinService: JellyfinService {
             MediaItem(movie, server: url).map { item in
                 LibraryMovie(
                     item: item, genres: movie.genres ?? [],
-                    isWatched: movie.userData?.isPlayed == true || item.progress != nil,
+                    isWatched: item.isWatched || item.progress != nil || (movie.userData?.playedPercentage ?? 0) > 0,
                     rating: Double(movie.communityRating ?? 0)
                 )
             }
@@ -120,22 +133,25 @@ struct RemoteJellyfinService: JellyfinService {
         try await movies { _ in }
     }
 
-    func movies(with person: CastMember) async throws -> [MediaItem] {
-        try await movies { $0.personIDs = [person.id] }
+    func titles(with person: CastMember) async throws -> [MediaItem] {
+        try await movies {
+            $0.includeItemTypes = [.movie, .series]
+            $0.personIDs = [person.id]
+        }
     }
 
-    func related(to id: String) async throws -> [MediaItem] {
+    func related(to item: MediaItem) async throws -> [MediaItem] {
         let result = try await send(Paths.getSimilarItems(
-            itemID: id, parameters: .init(userID: userID, limit: 20, fields: [.overview])
+            itemID: item.id, parameters: .init(userID: userID, limit: 20, fields: [.overview])
         ))
-        return (result.items ?? []).filter { $0.type == nil || $0.type == .movie }.compactMap { MediaItem($0, server: url) }
+        return (result.items ?? []).compactMap { MediaItem($0, server: url) }.filter { $0.kind == item.kind }
     }
 
     private func movies(_ narrow: (inout Paths.GetItemsParameters) -> Void) async throws -> [MediaItem] {
         try await items(narrow).compactMap { MediaItem($0, server: url) }
     }
 
-    private func items(_ narrow: (inout Paths.GetItemsParameters) -> Void) async throws -> [BaseItemDto] {
+    func items(_ narrow: (inout Paths.GetItemsParameters) -> Void) async throws -> [BaseItemDto] {
         var query = Paths.GetItemsParameters()
         query.userID = userID
         query.isRecursive = true

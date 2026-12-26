@@ -330,6 +330,50 @@ struct PlaybackTests {
         await model.stop()
     }
 
+    @Test(arguments: [true, false]) @MainActor func endingAnEpisodeGoesOnToTheNext(goesOn: Bool) async throws {
+        let service = RecordingService()
+        let settings = AppSettings(store: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
+        settings.playsNextEpisode = goesOn
+        // The last of a season, so this also crosses into the next one.
+        let first = try #require(FakeJellyfinService.allEpisodes(of: "Saltwater County").first { $0.title == "Undertow" })
+        let model = PlayerModel(item: first, startingAt: Double(FakeMovie.seconds) - 3, service: service, settings: settings)
+        let task = Task { await model.run() }
+        for _ in 0..<300 where model.state != .finished && !(model.item.id != first.id && model.state == .playing) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(model.item.title == (goesOn ? "Storm Season" : "Undertow"))
+        #expect(service.requestedItems.withLock { $0.count } == (goesOn ? 2 : 1))
+        if goesOn {
+            // The first one ended at its end, and the next starts at its beginning.
+            let reports = service.reports.withLock { $0 }
+            let stop = try #require(reports.firstIndex { $0.event == .stopped })
+            #expect(reports[stop].seconds > Double(FakeMovie.seconds) - 1)
+            #expect((reports.dropFirst(stop + 1).first?.seconds ?? 99) < 1)
+        } else {
+            #expect(model.state == .finished)
+        }
+        task.cancel()
+        await model.stop()
+    }
+
+    @Test @MainActor func nextEpisodeIsOfferedOnlyNearTheEnd() async throws {
+        let service = RecordingService()
+        let settings = AppSettings(store: UserDefaults(suiteName: "test-\(UUID().uuidString)")!)
+        let first = try #require(FakeJellyfinService.allEpisodes(of: "Small Hours").first)
+        let model = PlayerModel(item: first, startingAt: Double(FakeMovie.seconds) - PlayerModel.offerSeconds - 3, service: service, settings: settings)
+        let task = Task { await model.run() }
+        for _ in 0..<200 where model.state != .playing { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(model.offered == nil)
+        for _ in 0..<200 where model.offered == nil { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(model.offered?.title == "The Night Bus")
+        model.playNext()
+        for _ in 0..<200 where model.item.id == first.id || model.state != .playing { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(model.item.title == "The Night Bus")
+        #expect(model.offered == nil)
+        task.cancel()
+        await model.stop()
+    }
+
     @Test @MainActor func brokenFileShowsAMessage() async throws {
         let model = PlayerModel(item: FakeJellyfinService.library[3], service: FakeJellyfinService(mode: .library))
         await model.run()
@@ -340,6 +384,7 @@ struct PlaybackTests {
 /// Plays the fake movie and remembers every report.
 private final class RecordingService: JellyfinService {
     let reports = Mutex<[PlaybackReport]>([])
+    let requestedItems = Mutex<[String]>([])
     let requestedAudio = Mutex<[Int?]>([])
     let requestedSimple = Mutex<[Bool]>([])
     let requestedBitrates = Mutex<[Int?]>([])
@@ -354,6 +399,7 @@ private final class RecordingService: JellyfinService {
     }
 
     func playback(for itemID: String, choices: PlaybackChoices) async throws -> PlaybackSource {
+        requestedItems.withLock { $0.append(itemID) }
         requestedAudio.withLock { $0.append(choices.audioTrackID) }
         requestedSimple.withLock { $0.append(choices.simpleAudio) }
         requestedBitrates.withLock { $0.append(choices.maxBitrate) }
@@ -370,9 +416,17 @@ private final class RecordingService: JellyfinService {
     }
 
     func endJob(for source: PlaybackSource) async throws {}
-    func details(_ id: String) async throws -> MovieDetails { throw JellyfinError.offline }
-    func related(to id: String) async throws -> [MediaItem] { [] }
-    func movies(with person: CastMember) async throws -> [MediaItem] { [] }
+    func details(_ id: String) async throws -> MovieDetails {
+        try await FakeJellyfinService(mode: .library).details(id)
+    }
+    func related(to item: MediaItem) async throws -> [MediaItem] { [] }
+    func titles(with person: CastMember) async throws -> [MediaItem] { [] }
+    func shows() async throws -> [MediaItem] { [] }
+    func show(_ id: String) async throws -> ShowDetails { throw JellyfinError.offline }
+    func episodes(of showID: String, in season: Season) async throws -> [MediaItem] { [] }
+    func episode(after item: MediaItem) async throws -> MediaItem? {
+        try await FakeJellyfinService(mode: .library).episode(after: item)
+    }
     func server() async throws -> ServerInfo { throw JellyfinError.offline }
     func startQuickConnect() async throws -> QuickConnectRequest { throw JellyfinError.offline }
     func finishQuickConnect(_ request: QuickConnectRequest) async throws -> Session? { nil }

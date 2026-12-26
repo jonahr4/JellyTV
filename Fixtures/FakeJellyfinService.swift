@@ -58,9 +58,16 @@ struct FakeJellyfinService: JellyfinService {
 
     func home() async throws -> HomeContent {
         let movies = try await movies()
+        let shows = try await shows()
+        let next = shows.compactMap { Self.nextEpisode(of: $0.id) }
         return HomeContent(
-            continueWatching: movies.filter { $0.progress != nil },
-            recentlyAdded: movies.filter { $0.progress == nil }
+            continueWatching: movies.filter { $0.progress != nil } + next.filter { $0.progress != nil },
+            // Like Jellyfin, only shows someone has begun.
+            nextUp: next.filter { item in
+                item.progress == nil && Self.allEpisodes(of: item.episode?.showID).contains(where: \.isWatched)
+            },
+            recentlyAdded: movies.filter { $0.progress == nil },
+            newShows: shows
         )
     }
 
@@ -97,22 +104,23 @@ struct FakeJellyfinService: JellyfinService {
     func endJob(for source: PlaybackSource) async throws {}
 
     func details(_ id: String) async throws -> MovieDetails {
-        guard let item = try await movies().first(where: { $0.id == id }) else { throw JellyfinError.notJellyfin }
+        let episodes = try await shows().flatMap { Self.allEpisodes(of: $0.id) }
+        guard let item = try await (movies() + episodes).first(where: { $0.id == id }) else { throw JellyfinError.notJellyfin }
         return MovieDetails(
             item: item, rating: "PG-13", genres: ["Drama", "Mystery"],
             versions: Self.versions(id), cast: Self.cast
         )
     }
 
-    func related(to id: String) async throws -> [MediaItem] {
-        try await movies().filter { $0.id != id }.suffix(8)
+    func related(to item: MediaItem) async throws -> [MediaItem] {
+        try await (item.kind == .show ? shows() : movies()).filter { $0.id != item.id }.suffix(8)
     }
 
-    func movies(with person: CastMember) async throws -> [MediaItem] {
-        try await Array(movies().prefix(3))
+    func titles(with person: CastMember) async throws -> [MediaItem] {
+        try await Array(movies().prefix(3)) + shows().prefix(1)
     }
 
-    private static let cast = [("Ada Fenwick", "Mara"), ("Tomas Reyl", "The Surveyor"), ("Ines Okafor", nil), ("Leo Brandt", "Captain")]
+    static let cast = [("Ada Fenwick", "Mara"), ("Tomas Reyl", "The Surveyor"), ("Ines Okafor", nil), ("Leo Brandt", "Captain")]
         .map { CastMember(id: $0.0, name: $0.0, role: $0.1) }
 
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {
@@ -120,16 +128,17 @@ struct FakeJellyfinService: JellyfinService {
     }
 
     /// Like Jellyfin, clears the position once a movie is nearly over.
-    private static func updated(_ item: MediaItem) -> MediaItem {
+    static func updated(_ item: MediaItem) -> MediaItem {
         guard let seconds = positions.withLock({ $0[item.id] }) else { return item }
         var item = item
         let fraction = seconds / Double(FakeMovie.seconds)
         item.progress = (0.01...0.9).contains(fraction) ? fraction : nil
         item.resumeSeconds = item.progress == nil ? nil : seconds
+        if fraction > 0.9 { item.isWatched = true }
         return item
     }
 
-    private static func versions(_ id: String) -> [MovieVersion] {
+    static func versions(_ id: String) -> [MovieVersion] {
         let subtitles = [SubtitleTrack(id: 3, name: "English", language: "eng"), SubtitleTrack(id: 4, name: "French", language: "fre")]
         return [
             MovieVersion(

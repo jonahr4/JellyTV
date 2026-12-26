@@ -4,21 +4,15 @@ struct MoviesView: View {
     let service: any JellyfinService
 
     var body: some View {
-        LoadedView({ try await service.movies() }) { MovieGrid(items: $0) }
-            .opensMoviesAndPeople(service)
-    }
-}
-
-struct MovieGrid: View {
-    let items: [MediaItem]
-
-    var body: some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 48)], spacing: 56) {
-                ForEach(items) { MediaCard(item: $0) }
+        LoadedView({ try await service.movies() }) { movies in
+            if movies.isEmpty {
+                ContentUnavailableView(
+                    "No Movies Yet", systemImage: "film", description: Text("Movies you add to Jellyfin appear here.")
+                )
+            } else {
+                TitleGrid(items: movies)
             }
-            .padding(.vertical, 28)
         }
-        .scrollClipDisabled()
+        .opensTitlesAndPeople(service)
     }
 }

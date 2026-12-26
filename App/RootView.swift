@@ -12,6 +12,9 @@ struct RootView: View {
             Tab("Movies", systemImage: "film") {
                 NavigationStack { MoviesView(service: service) }
             }
+            Tab("Shows", systemImage: "play.tv") {
+                NavigationStack { ShowsView(service: service) }
+            }
             Tab("Search", systemImage: "magnifyingglass", role: .search) {
                 NavigationStack { SearchView(service: service) }
             }

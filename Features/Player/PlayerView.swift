@@ -10,10 +10,13 @@ struct PlayerView: View {
 
     init(
         item: MediaItem, startingAt seconds: Double?, choices: PlaybackChoices, service: any JellyfinService,
+        settings: AppSettings,
         onClosed: @escaping () async -> Void
     ) {
         self.onClosed = onClosed
-        _model = State(initialValue: PlayerModel(item: item, startingAt: seconds, choices: choices, service: service))
+        _model = State(initialValue: PlayerModel(
+            item: item, startingAt: seconds, choices: choices, service: service, settings: settings
+        ))
     }
 
     var body: some View {
@@ -27,11 +30,11 @@ struct PlayerView: View {
                     player: model.player, audioTracks: model.audioTracks, audioTrackID: model.audioTrackID,
                     chooseAudio: model.chooseAudio, originalQuality: model.originalQuality,
                     lowerQualities: model.lowerQualities, maxBitrate: model.maxBitrate,
-                    chooseQuality: model.chooseQuality
+                    chooseQuality: model.chooseQuality, next: model.offered, playNext: model.playNext
                 )
             case .failed(let reason):
                 ContentUnavailableView {
-                    Label("Can't Play This Movie", systemImage: "play.slash")
+                    Label(model.item.episode == nil ? "Can't Play This Movie" : "Can't Play This Episode", systemImage: "play.slash")
                 } description: {
                     Text(reason)
                 } actions: {
@@ -62,6 +65,9 @@ private struct SystemPlayer: UIViewControllerRepresentable {
     let lowerQualities: [StreamingQuality]
     let maxBitrate: Int?
     let chooseQuality: (Int?) -> Void
+    /// Offered over the picture near the end.
+    let next: MediaItem?
+    let playNext: () -> Void
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
@@ -93,5 +99,8 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             ))
         }
         controller.transportBarCustomMenuItems = menus
+        controller.contextualActions = next == nil ? [] : [
+            UIAction(title: "Next Episode", image: UIImage(systemName: "forward.end.fill")) { _ in playNext() },
+        ]
     }
 }

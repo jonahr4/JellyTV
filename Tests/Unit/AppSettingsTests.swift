@@ -59,6 +59,34 @@ struct AppSettingsTests {
         #expect(settings.applied(to: PlaybackChoices(), for: hdr).maxBitrate == nil)
     }
 
+    @Test func choicesCarryOverToTheNextEpisode() {
+        // The same languages in another order.
+        let next = MovieVersion(
+            id: "n", audioTracks: [AudioTrack(id: 1, name: "French", language: "fre"), AudioTrack(id: 4, name: "Korean", language: "kor")],
+            defaultAudioID: 4, subtitles: [SubtitleTrack(id: 6, name: "English", language: "eng")]
+        )
+        let settings = settings()
+        var choices = settings.choices(after: PlaybackChoices(audioTrackID: 2, subtitles: .track(1)), for: version, in: next)
+        #expect(choices == PlaybackChoices(versionID: "n", audioTrackID: 1, subtitles: .track(0)))
+        // French subtitles aren't there, so it's left to Settings.
+        choices = settings.choices(after: PlaybackChoices(subtitles: .track(0)), for: version, in: next)
+        #expect(choices == PlaybackChoices(versionID: "n"))
+        #expect(settings.choices(after: PlaybackChoices(subtitles: .off), for: version, in: next).subtitles == .off)
+    }
+
+    @Test func qualityCarriesOverToTheNextEpisode() {
+        let settings = settings()
+        settings.maxBitrate = 5_000_000
+        var hdr = version
+        hdr.dynamicRange = .hdr
+        #expect(settings.choices(after: PlaybackChoices(maxBitrate: 2_500_000), for: version, in: version).maxBitrate == 2_500_000)
+        // Someone went back to Original while watching.
+        #expect(settings.choices(after: PlaybackChoices(), for: version, in: version).maxBitrate == nil)
+        // HDR had no choice, so Settings decides again.
+        #expect(settings.choices(after: PlaybackChoices(), for: hdr, in: version).maxBitrate == 5_000_000)
+        #expect(settings.choices(after: PlaybackChoices(maxBitrate: 5_000_000), for: version, in: hdr).maxBitrate == nil)
+    }
+
     @Test func choicesAreSaved() {
         let settings = settings()
         settings.maxBitrate = 5_000_000

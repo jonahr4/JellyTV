@@ -1,6 +1,7 @@
-/// Everything the movie page shows beyond what a card needs.
-struct MovieDetails: Equatable, Sendable {
+/// Everything the page of a movie or an episode shows beyond what a card needs.
+struct MovieDetails: Equatable, Sendable, Identifiable {
     var item: MediaItem
+    var id: String { item.id }
     /// Such as "PG-13". Nil when Jellyfin doesn't know it.
     var rating: String?
     var genres: [String] = []
