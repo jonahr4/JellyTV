@@ -32,10 +32,11 @@ struct SettingsView: View {
                         options: Language.common.map { ($0.code, $0.name) }
                     )
                 }
+                Toggle("Play Next Episode", isOn: $settings.playsNextEpisode)
             } header: {
                 Text("Playback")
             } footer: {
-                Text("Lower quality makes the server convert the video. HDR movies always play in Original.")
+                Text("Lower quality makes the server convert the video. HDR always plays in Original.")
             }
             Section("Home") {
                 Toggle("Recently Added", isOn: $settings.showsRecentlyAdded)

@@ -4,10 +4,12 @@ import SwiftUI
 struct MediaCard: View {
     let item: MediaItem
     var shape: Artwork.Shape = .poster
+    /// For an episode listed on its show's page, where the show's name would only repeat.
+    var isInItsShow = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            NavigationLink(value: item) {
+            link {
                 Artwork(item: item, shape: shape)
                     .overlay(alignment: .bottom) {
                         if let progress = item.progress {
@@ -23,18 +25,36 @@ struct MediaCard: View {
                     }
             }
             .buttonStyle(.card)
-            .accessibilityLabel(item.title)
-            .accessibilityValue(item.remainingText ?? "")
+            .accessibilityLabel(title)
+            .accessibilityValue(item.kind == .movie ? item.remainingText ?? "" : detail ?? "")
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).font(.caption).lineLimit(1)
-                Text(item.remainingText ?? item.year.map(String.init) ?? " ")
+                Text(title).font(.caption).lineLimit(1)
+                Text(detail ?? " ")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             .frame(width: shape.size.width, alignment: .leading)
             .accessibilityHidden(true)
         }
+    }
+
+    @ViewBuilder private func link(@ViewBuilder _ label: () -> some View) -> some View {
+        if isInItsShow {
+            NavigationLink(value: EpisodeInShow(item: item), label: label)
+        } else {
+            NavigationLink(value: item, label: label)
+        }
+    }
+
+    private var title: String {
+        isInItsShow ? (item.episode?.listPrefix ?? "") + item.title : item.shelfTitle
+    }
+
+    private var detail: String? {
+        guard isInItsShow else { return item.shelfDetail }
+        return item.remainingText ?? [item.runtimeText, item.isWatched ? "Watched" : nil].compactMap(\.self).joined(separator: "  ·  ")
     }
 }
 

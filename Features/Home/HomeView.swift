@@ -9,9 +9,9 @@ struct HomeView: View {
         LoadedView({ try await service.home() }) { home in
             if home.isEmpty {
                 ContentUnavailableView(
-                    "No Movies Yet",
+                    "Nothing Here Yet",
                     systemImage: "film",
-                    description: Text("Movies you add to Jellyfin appear here.")
+                    description: Text("Movies and shows you add to Jellyfin appear here.")
                 )
             } else {
                 ScrollView {
@@ -19,8 +19,14 @@ struct HomeView: View {
                         if !home.continueWatching.isEmpty {
                             MediaRow(title: "Continue Watching", items: home.continueWatching, shape: .wide)
                         }
+                        if !home.nextUp.isEmpty {
+                            MediaRow(title: "Next Up", items: home.nextUp, shape: .wide)
+                        }
                         if !home.recentlyAdded.isEmpty, settings.showsRecentlyAdded {
-                            MediaRow(title: "Recently Added", items: home.recentlyAdded)
+                            MediaRow(title: home.newShows.isEmpty ? "Recently Added" : "Recently Added Movies", items: home.recentlyAdded)
+                        }
+                        if !home.newShows.isEmpty, settings.showsRecentlyAdded {
+                            MediaRow(title: "Recently Added Shows", items: home.newShows)
                         }
                         ForEach(rows.filter(isShown)) { MediaRow(title: $0.title, items: $0.items) }
                     }
@@ -32,7 +38,7 @@ struct HomeView: View {
                 }
             }
         }
-        .opensMoviesAndPeople(service)
+        .opensTitlesAndPeople(service)
     }
 
     private func isShown(_ row: HomeRow) -> Bool {

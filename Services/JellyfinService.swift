@@ -19,11 +19,17 @@ protocol JellyfinService: Sendable {
     /// More rows for Home, based on what has been watched. Slower than `home()`.
     func homeRows() async throws -> [HomeRow]
     func movies() async throws -> [MediaItem]
-    /// One movie with its current progress and everything its page shows.
+    func shows() async throws -> [MediaItem]
+    func show(_ id: String) async throws -> ShowDetails
+    func episodes(of showID: String, in season: Season) async throws -> [MediaItem]
+    /// Nil after the last one, and for anything that isn't an episode.
+    func episode(after item: MediaItem) async throws -> MediaItem?
+    /// One movie or episode with its current progress and everything its page shows.
     func details(_ id: String) async throws -> MovieDetails
-    /// Movies in the library like this one, best match first.
-    func related(to id: String) async throws -> [MediaItem]
-    func movies(with person: CastMember) async throws -> [MediaItem]
+    /// Others of the same kind in the library, best match first.
+    func related(to item: MediaItem) async throws -> [MediaItem]
+    /// Movies and shows.
+    func titles(with person: CastMember) async throws -> [MediaItem]
     func playback(for itemID: String, choices: PlaybackChoices) async throws -> PlaybackSource
     /// Changes only the signed-in user's own progress.
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws

@@ -2,7 +2,7 @@ import AVFoundation
 import Observation
 import OSLog
 
-/// Loads one movie into the player, keeps the server's resume position current, and reports what went wrong.
+/// Loads a movie or an episode into the player, goes on to the next episode, keeps the server's resume position current, and reports what went wrong.
 @MainActor @Observable
 final class PlayerModel {
     enum State: Equatable {
@@ -11,7 +11,7 @@ final class PlayerModel {
     }
 
     private enum Event: Sendable {
-        case status(AVPlayerItem.Status), moved, ended, brokeOff, choiceMade
+        case status(AVPlayerItem.Status), moved, ended, brokeOff, choiceMade, skipped
     }
 
     private(set) var state = State.loading
@@ -20,9 +20,14 @@ final class PlayerModel {
     private(set) var originalQuality: String?
     private(set) var lowerQualities: [StreamingQuality] = []
     var maxBitrate: Int? { choices.maxBitrate }
+    /// The next episode, once this one is nearly over.
+    var offered: MediaItem? { isNearEnd ? upcoming : nil }
     let player = AVPlayer()
 
-    private let item: MediaItem
+    private(set) var item: MediaItem
+    private var upcoming: MediaItem?
+    private var isNearEnd = false
+    @ObservationIgnored private let settings: AppSettings?
     private let service: any JellyfinService
     private let reportInterval: Duration
     private let playlists = StreamPlaylists()
@@ -42,28 +47,34 @@ final class PlayerModel {
 
     init(
         item: MediaItem, startingAt start: Double? = nil, choices: PlaybackChoices = PlaybackChoices(),
-        service: any JellyfinService, reportInterval: Duration = .seconds(10)
+        service: any JellyfinService, settings: AppSettings? = nil, reportInterval: Duration = .seconds(10)
     ) {
         self.item = item
         self.start = start
         self.choices = choices
         self.service = service
+        self.settings = settings
         self.reportInterval = reportInterval
         position = start ?? 0
         // Otherwise the player can wait a long time for subtitles before it starts. See `showSubtitles`.
         player.appliesMediaSelectionCriteriaAutomatically = false
     }
 
-    /// Runs until the movie ends, fails, or the task is cancelled.
+    /// How long before the end the next episode is offered.
+    static let offerSeconds = 30.0
+
+    /// Runs until there is nothing left to play, something fails, or the task is cancelled.
     func run() async {
         reconnects = 0
         while !Task.isCancelled {
             state = .loading
+            isNearEnd = false
             let outcome = await playOnce()
             guard outcome != .done else { return }
             // Pick up from the same place.
             start = position
             await finishSession()
+            if outcome == .playNext { await moveOn() }
             if outcome == .reconnect {
                 reconnects += 1
                 try? await Task.sleep(for: .seconds(2))
@@ -85,6 +96,12 @@ final class PlayerModel {
         send?(.choiceMade)
     }
 
+    /// Leaves the rest of this episode and starts the next one.
+    func playNext() {
+        guard upcoming != nil, state == .playing else { return }
+        send?(.skipped)
+    }
+
     /// Call when the player closes. Returns once the server has the final position.
     func stop() async {
         notePosition()
@@ -94,7 +111,26 @@ final class PlayerModel {
     }
 
     private enum Outcome {
-        case done, reconnect, switchStream, simplifyAudio
+        case done, reconnect, switchStream, simplifyAudio, playNext
+    }
+
+    /// Makes the next episode the current one, with the same language choices.
+    private func moveOn() async {
+        guard let next = upcoming else { return }
+        state = .loading
+        let old = try? await service.details(item.id)
+        let details = try? await service.details(next.id)
+        if let settings, let version = details?.versions.first {
+            let played = old?.versions.first { $0.id == choices.versionID } ?? old?.versions.first
+            choices = settings.choices(after: choices, for: played, in: version)
+        } else {
+            choices = PlaybackChoices(maxBitrate: choices.maxBitrate)
+        }
+        item = details?.item ?? next
+        upcoming = nil
+        reconnects = 0
+        start = item.resumeSeconds
+        position = start ?? 0
     }
 
     private func playOnce() async -> Outcome {
@@ -119,7 +155,11 @@ final class PlayerModel {
             playerItem.externalMetadata = metadata
             player.replaceCurrentItem(with: playerItem)
             let reporting = Task { await reportRegularly() }
-            defer { reporting.cancel() }
+            let finding = Task { await findNext() }
+            defer {
+                reporting.cancel()
+                finding.cancel()
+            }
             return await follow(playerItem)
         } catch JellyfinError.cannotPlay {
             state = .failed("Apple TV can't play this file's format.")
@@ -145,6 +185,10 @@ final class PlayerModel {
         let status = playerItem.observe(\.status, options: [.initial, .new]) { item, _ in
             continuation.yield(.status(item.status))
         }
+        // Often enough for the offer to feel on time.
+        let clock = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 1), queue: .main) { [weak self] time in
+            MainActor.assumeIsolated { self?.noteTime(time, in: playerItem) }
+        }
         let paused = player.observe(\.timeControlStatus) { _, _ in continuation.yield(.moved) }
         let center = NotificationCenter.default
         let tokens = [
@@ -160,6 +204,7 @@ final class PlayerModel {
             subtitles = nil
             status.invalidate()
             paused.invalidate()
+            player.removeTimeObserver(clock)
             tokens.forEach(center.removeObserver)
         }
         for await event in events {
@@ -190,11 +235,20 @@ final class PlayerModel {
                     choices.simpleAudio = true
                     return .simplifyAudio
                 }
-                state = .failed("Something went wrong while playing this movie.")
+                state = .failed("Something went wrong during playback.")
                 return .done
             case .ended:
+                if upcoming != nil, settings?.playsNextEpisode == true {
+                    await rememberSubtitles(in: playerItem)
+                    return .playNext
+                }
                 state = .finished
                 return .done
+            case .skipped:
+                notePosition()
+                player.pause()
+                await rememberSubtitles(in: playerItem)
+                return .playNext
             case .choiceMade:
                 notePosition()
                 player.pause()
@@ -205,6 +259,19 @@ final class PlayerModel {
             }
         }
         return .done
+    }
+
+    private func findNext() async {
+        guard item.episode != nil, upcoming == nil else { return }
+        let next = try? await service.episode(after: item)
+        if !Task.isCancelled { upcoming = next }
+    }
+
+    private func noteTime(_ time: CMTime, in playerItem: AVPlayerItem) {
+        let left = playerItem.duration.seconds - time.seconds
+        // Changes only when it has to, so the player's buttons aren't rebuilt every second.
+        guard left.isFinite, isNearEnd != (left <= Self.offerSeconds) else { return }
+        isNearEnd.toggle()
     }
 
     /// The movie is already playing by now, so slow subtitles don't hold it up.
@@ -278,9 +345,10 @@ final class PlayerModel {
     /// Shown in the player's own info panel.
     private var metadata: [AVMetadataItem] {
         [
-            (AVMetadataIdentifier.commonIdentifierTitle, item.title),
+            (AVMetadataIdentifier.commonIdentifierTitle, item.shelfTitle),
+            (.iTunesMetadataTrackSubTitle, [item.episode?.code, item.episode.map { _ in item.title }].compactMap(\.self).joined(separator: "  ·  ")),
             (.commonIdentifierDescription, item.overview),
-        ].map { identifier, value in
+        ].filter { !$0.1.isEmpty }.map { identifier, value in
             let entry = AVMutableMetadataItem()
             entry.identifier = identifier
             entry.value = value as NSString
