@@ -27,10 +27,6 @@ protocol JellyfinService: Sendable {
     func playback(for itemID: String, choices: PlaybackChoices) async throws -> PlaybackSource
     /// Changes only the signed-in user's own progress.
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws
-    /// A place to request movies, signed in as the same person.
-    func requestService(at server: URL) -> any RequestService
-    /// A first guess for its address. Empty when there is nothing to go on.
-    var suggestedRequestsAddress: String { get }
     /// Stops the server's repackaging or transcoding job.
     func endJob(for source: PlaybackSource) async throws
 }
