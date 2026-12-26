@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Usage: export-screenshots.py RESULT_BUNDLE OUTPUT_DIR
+"""Usage: export-screenshots.py RESULT_BUNDLE OUTPUT_DIR [NAME ...]
 
-Copies the screenshots the UI tests captured. Fails if any expected one is missing.
+Copies the screenshots the UI tests captured, or just the ones named. Fails if any expected one is missing.
 """
 import json, pathlib, shutil, subprocess, sys, tempfile
 
 EXPECTED = {"home", "home-focused", "movie-detail", "empty", "offline", "signin-address", "signin-code", "signin-password", "settings", "player", "player-error"}
 
 bundle, out = sys.argv[1], pathlib.Path(sys.argv[2])
+if sys.argv[3:]:
+    EXPECTED = set(sys.argv[3:])
 shutil.rmtree(out, ignore_errors=True)
 out.mkdir(parents=True)
 found = set()

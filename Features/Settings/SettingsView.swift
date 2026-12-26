@@ -50,6 +50,10 @@ struct SettingsView: View {
                 LabeledContent("App Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                 Button("Sign Out") { asksToSignOut = true }
             }
+            Section("About") {
+                NavigationLink("Privacy Policy") { DocumentView(title: "Privacy Policy", file: "PrivacyPolicy") }
+                NavigationLink("Acknowledgements") { DocumentView(title: "Acknowledgements", file: "Acknowledgements") }
+            }
         }
         .frame(maxWidth: 1100)
         .frame(maxWidth: .infinity)

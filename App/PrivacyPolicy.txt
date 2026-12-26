@@ -1,0 +1,17 @@
+Effective December 26, 2026
+
+NightFin does not collect any data about you. It has no accounts of its own, no ads, no analytics, and no tracking. The developer never receives your library, your viewing history, or your server's address.
+
+What stays on your Apple TV: your server's address, the sign-in token your server gives NightFin, an ID that tells your server which Apple TV this is, your settings, and saved copies of artwork. The token is kept in the Apple TV's Keychain. Your password is sent to your server when you sign in and is not saved.
+
+What goes to your server: NightFin talks directly to the Jellyfin server you choose. It sends your sign-in, the ID and name of this device, the app's version, what you play, and how far you got, so you can pick up where you left off. Whoever runs that server can see this and decides how long to keep it. If its address starts with http instead of https, the connection is not encrypted, so use it only on a network you trust.
+
+Signing out removes the sign-in token from your Apple TV and tells your server to end the session. Sign out before you delete NightFin, because the Keychain can keep the token after an app is gone. Deleting NightFin removes its settings and saved artwork. What your server has stored stays there until you remove it on the server.
+
+The demo uses a made-up library that comes with the app. It does not contact any server.
+
+NightFin is not directed at children and does not knowingly collect information from anyone, including children.
+
+If this policy changes, the new version will appear in the app and on its website with a new date.
+
+Questions: github.com/jonahr4/JellyTV/issues. That page is public, so please leave out personal details and your server's address.

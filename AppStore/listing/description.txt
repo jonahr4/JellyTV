@@ -1,0 +1,36 @@
+NightFin turns your Jellyfin server into a movie library that feels at home on Apple TV.
+
+It is a native app, not a web page in a frame. Posters lift as you move across them, pages fill the screen with artwork, and movies open in the player you already know. If you miss browsing a real movie store from the couch, this will feel familiar. The difference is that everything in it is yours.
+
+BROWSE LIKE A MOVIE STORE
+• Big posters and full-screen artwork
+• A page for every movie, with cast, related movies, and details about the file
+• Home rows based on what you watch, plus Continue Watching and Recently Added
+• Search your whole library
+
+SHOWS, TOO
+• Seasons and episodes on one page
+• Next Up keeps track of where you are
+• The next episode can start by itself, with your audio and subtitle choices
+
+PLAY IT YOUR WAY
+• Pick the version, audio, and subtitles before you press Play
+• Choose your usual languages once in Settings
+• Plays MP4 and MKV files, including 4K and HDR
+• Your place is saved on your server, so you can finish on another device
+
+PRIVATE BY DESIGN
+• No ads, no tracking, and no account with us
+• Talks only to the server you choose
+• Sign in with Quick Connect, so there's no password to type
+
+TRY IT FIRST
+No server yet? Choose Try the Demo on the first screen to look around a made-up library.
+
+WHAT YOU NEED
+• An Apple TV with tvOS 26 or later
+• Your own Jellyfin server, version 12.1 or later, that your Apple TV can reach
+
+NightFin does not include any movies or shows. HDR needs a TV that supports it. Some files have to be converted by your server while they play, which needs a fast enough computer.
+
+NightFin is an independent app. It is not made or endorsed by the Jellyfin project.

@@ -24,7 +24,7 @@ struct LoadedView<Value: Sendable, Content: View>: View {
                 ContentUnavailableView {
                     Label("Can't Reach Your Server", systemImage: "wifi.exclamationmark")
                 } description: {
-                    Text("Check that Tailscale is on and the server is running.")
+                    Text("Check that the server is running and that this Apple TV can reach it.")
                 } actions: {
                     Button("Try Again") { Task { await loader.retry() } }
                 }

@@ -1,0 +1,19 @@
+NightFin plays movies and shows from a Jellyfin media server that the user runs at home. Jellyfin is free, open source server software. NightFin has no accounts, no content, and no server of its own.
+
+HOW TO REVIEW IT WITHOUT A SERVER
+1. Open the app and choose Try the Demo.
+2. The demo has every screen: Home, Movies, Shows, Search, Settings, movie pages, show pages with seasons, and playback.
+3. Open any movie and choose Play. The icons next to Play choose the version, audio, and subtitles.
+4. In Shows, open The Cartographers. Play an episode. A Next Episode button appears 30 seconds before the end, and the next episode starts by itself.
+5. To leave the demo, open Settings and choose Sign Out.
+
+The demo's titles are made up. We made its artwork, film clip, and music. Every demo title plays the same one-minute clip.
+
+NETWORK SECURITY (NSAllowsArbitraryLoads)
+Users connect to their own server, usually at a local address such as http://192.168.1.10:8096. Home servers often have no HTTPS certificate, and we cannot know the addresses ahead of time, so an exception for named domains is not possible. The app connects only to the address the user types. HTTPS is used when the server supports it.
+
+CONTENT
+The app does not sell, link to, find, or download movies. It plays only what is already on the user's own server and cannot save files.
+
+PRIVACY
+We collect no data. The privacy policy is in the app under Settings, About.

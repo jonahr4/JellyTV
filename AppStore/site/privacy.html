@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NightFin Privacy Policy</title>
+<meta name="description" content="NightFin is a native Apple TV app for your own Jellyfin library.">
+<meta property="og:image" content="share.jpg">
+<link rel="icon" href="icon.jpg">
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0b0704; color: #fbf1e0; font: 18px/1.6 "Avenir Next", system-ui, sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 40px 24px 72px; }
+nav { display: flex; flex-wrap: wrap; gap: 24px; align-items: center; margin-bottom: 56px; }
+nav a:first-child { margin-right: auto; display: flex; gap: 14px; align-items: center; font: 700 24px Charter, Georgia, serif; color: #fbf1e0; text-decoration: none; }
+nav img { width: 72px; border-radius: 9px; display: block; }
+a { color: #f2c879; }
+h1, h2 { font-family: Charter, Georgia, serif; line-height: 1.15; text-wrap: balance; }
+h1 { font-size: clamp(36px, 6vw, 62px); margin: 0 0 16px; }
+h2 { font-size: 28px; margin: 48px 0 8px; }
+p, li { max-width: 68ch; color: #e3d2b4; }
+figure { margin: 40px 0 0; }
+figure img { width: 100%; height: auto; display: block; border-radius: 12px; border: 1px solid #5a4124; }
+footer { margin-top: 72px; font-size: 14px; color: #a8926d; }
+footer p { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+<nav><a href="index.html"><img src="icon.jpg" alt="" width="72" height="43">NightFin</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a></nav>
+<h1>Privacy policy</h1>
+<p>Effective December 26, 2026</p>
+<p>NightFin does not collect any data about you. It has no accounts of its own, no ads, no analytics, and no tracking. The developer never receives your library, your viewing history, or your server&#x27;s address.</p>
+<p>What stays on your Apple TV: your server&#x27;s address, the sign-in token your server gives NightFin, an ID that tells your server which Apple TV this is, your settings, and saved copies of artwork. The token is kept in the Apple TV&#x27;s Keychain. Your password is sent to your server when you sign in and is not saved.</p>
+<p>What goes to your server: NightFin talks directly to the Jellyfin server you choose. It sends your sign-in, the ID and name of this device, the app&#x27;s version, what you play, and how far you got, so you can pick up where you left off. Whoever runs that server can see this and decides how long to keep it. If its address starts with http instead of https, the connection is not encrypted, so use it only on a network you trust.</p>
+<p>Signing out removes the sign-in token from your Apple TV and tells your server to end the session. Sign out before you delete NightFin, because the Keychain can keep the token after an app is gone. Deleting NightFin removes its settings and saved artwork. What your server has stored stays there until you remove it on the server.</p>
+<p>The demo uses a made-up library that comes with the app. It does not contact any server.</p>
+<p>NightFin is not directed at children and does not knowingly collect information from anyone, including children.</p>
+<p>If this policy changes, the new version will appear in the app and on its website with a new date.</p>
+<p>Questions: <a href="https://github.com/jonahr4/JellyTV/issues">github.com/jonahr4/JellyTV/issues</a>. That page is public, so please leave out personal details and your server&#x27;s address.</p>
+<footer>
+<p>NightFin is an independent app. It is not made or endorsed by the Jellyfin project.</p>
+<p>Apple TV is a trademark of Apple Inc., registered in the U.S. and other countries and regions.</p>
+</footer>
+</main>
+</body>
+</html>
