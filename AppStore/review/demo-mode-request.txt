@@ -1,0 +1,12 @@
+Subject: Request to use a built-in demo mode (Guideline 2.1)
+
+Hello,
+
+I'm preparing to submit NightFin, a tvOS app that plays video from a Jellyfin media server the user runs at home. The app has no accounts of its own. Users sign in to their own private server.
+
+I can't give reviewers an account on my home server, because it is private and not open to the internet. The app has a built-in demo instead. "Try the Demo" on the first screen opens a made-up library with every feature: browsing, search, movie pages, seasons and episodes, choosing audio and subtitles, playback, and settings.
+
+May I use this demo mode in place of a demo account, as Guideline 2.1(a) allows with prior approval?
+
+Thank you,
+Jonah Rothman

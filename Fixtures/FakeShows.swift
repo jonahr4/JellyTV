@@ -1,10 +1,10 @@
 import Foundation
 
-/// Made-up shows for the fake library: one partway through, one with a next episode waiting, and one untouched.
+/// Made-up shows for the fake library: one partway through, and the rest with a next episode waiting.
 extension FakeJellyfinService {
     func shows() async throws -> [MediaItem] {
         switch mode {
-        case .library, .signIn, .waiting: Self.showList
+        case .library, .demo, .signIn, .waiting: Self.showList
         case .empty: []
         case .offline: throw JellyfinError.offline
         }
@@ -63,7 +63,7 @@ extension FakeJellyfinService {
     }
 
     /// How many regular episodes start out watched.
-    private static let watchedCounts = ["The Cartographers": 6, "Small Hours": 1]
+    private static let watchedCounts = ["The Cartographers": 6, "Small Hours": 1, "Saltwater County": 2, "Signal Fires": 1, "Room Service": 1]
 
     private static let episodeTitles: [String: [(Int, [String])]] = [
         "The Cartographers": [
@@ -73,11 +73,15 @@ extension FakeJellyfinService {
         ],
         "Small Hours": [(1, ["Closing Time", "The Night Bus", "Four in the Morning", "First Light"])],
         "Saltwater County": [(1, ["Low Tide", "The Ferryman's Daughter", "Undertow"]), (2, ["Storm Season", "High Water"])],
+        "Signal Fires": [(1, ["Smoke", "The Second Match", "Downwind", "Embers"])],
+        "Room Service": [(1, ["Check-In", "Do Not Disturb", "The Tenth Floor"])],
     ]
 
     private static let showList: [MediaItem] = [
         ("The Cartographers", 2023, "A mapmaking crew charts a coastline that keeps changing overnight."),
         ("Small Hours", 2025, "Six strangers who work nights keep crossing paths before dawn."),
         ("Saltwater County", 2021, "A new sheriff inherits a harbor town and all of its grudges."),
+        ("Signal Fires", 2024, "Two rival lookout towers share one mountain and one secret."),
+        ("Room Service", 2022, "The night staff of a grand old hotel solve the problems guests never mention."),
     ].map { MediaItem(id: $0.0, title: $0.0, year: $0.1, runtimeMinutes: nil, overview: $0.2, kind: .show) }
 }

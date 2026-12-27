@@ -34,6 +34,7 @@ struct SignInView: View {
                     .onSubmit { Task { await check() } }
                 Button("Continue") { Task { await check() } }
                     .disabled(isChecking || address.isEmpty)
+                Button("Try the Demo") { model.openDemo() }
                 // Keeps its space so the button doesn't jump when a message appears.
                 Text(problem ?? " ")
                     .font(.callout)

@@ -224,6 +224,34 @@ final class NavigationTests: XCTestCase {
         capture("next-episode-home", app)
     }
 
+    func testDemoOpensWithoutAServer() {
+        let app = launch("signin-waiting", reset: true)
+        let demo = app.buttons["Try the Demo"]
+        XCTAssertTrue(demo.waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 1)
+        // Continue is off without an address, so the demo is next.
+        XCUIRemote.shared.press(.down)
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+        capture("demo", app)
+    }
+
+    func testPrivacyPolicyIsInSettings() {
+        let app = launch("library")
+        XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
+        let remote = XCUIRemote.shared
+        remote.press(.up)
+        for _ in 0..<5 { remote.press(.right) }
+        goToLastSetting()
+        remote.press(.up)
+        Thread.sleep(forTimeInterval: 0.6)
+        capture("settings-about", app)
+        remote.press(.select)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'does not collect any data'")).firstMatch.waitForExistence(timeout: 10))
+        capture("privacy-policy", app)
+    }
+
     func testUnplayableMovieExplainsItself() {
         let app = launch("library")
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
@@ -292,10 +320,11 @@ final class NavigationTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         capture("settings-changed", app)
         XCTAssertTrue(app.staticTexts["4K, 40 Mbps"].exists || "\(quality.label) \(quality.value ?? "")".contains("4K"))
-        let signOut = app.buttons["Sign Out"]
-        for _ in 0..<15 where !(signOut.exists && signOut.hasFocus) {
-            remote.press(.down)
-            Thread.sleep(forTimeInterval: 0.4)
+        goToLastSetting()
+        // Past the privacy policy.
+        for _ in 0..<2 {
+            remote.press(.up)
+            Thread.sleep(forTimeInterval: 0.6)
         }
         capture("settings-account", app)
         remote.press(.select)
@@ -318,27 +347,12 @@ final class NavigationTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Continue Watching"].waitForExistence(timeout: 20))
     }
 
-    /// Moves to a card one press at a time. Where focus starts after launch can vary.
-    private func focus(_ title: String, _ app: XCUIApplication) {
-        let card = app.buttons[title].firstMatch
-        let focused = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
-        for _ in 0..<20 where !(card.exists && card.hasFocus) {
-            if !card.exists {
-                // Rows further down aren't there until they are close to the screen.
-                XCUIRemote.shared.press(.down)
-            } else if focused.exists {
-                let (from, to) = (focused.frame, card.frame)
-                if from.midY < to.minY {
-                    XCUIRemote.shared.press(.down)
-                } else if from.midY > to.maxY {
-                    XCUIRemote.shared.press(.up)
-                } else {
-                    XCUIRemote.shared.press(from.midX > to.midX ? .left : .right)
-                }
-            }
-            Thread.sleep(forTimeInterval: 0.6)
+    /// Settings rows don't report focus to tests, so this presses past the end and counts back from there.
+    private func goToLastSetting() {
+        for _ in 0..<18 {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.4)
         }
-        XCTAssertTrue(card.hasFocus)
     }
 
     private func openCodeScreen(_ app: XCUIApplication) {
@@ -361,15 +375,5 @@ final class NavigationTests: XCTestCase {
     private func pressKeyboardButton() {
         for _ in 0..<4 { XCUIRemote.shared.press(.down) }
         XCUIRemote.shared.press(.select)
-    }
-
-    /// `scripts/export-screenshots.py` collects these by name.
-    private func capture(_ name: String, _ app: XCUIApplication) {
-        // Lets focus and navigation animations finish.
-        Thread.sleep(forTimeInterval: 1)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

@@ -29,6 +29,11 @@ final class AppModel {
         connect(server, nil) {}
     }
 
+    /// A made-up library, for looking around without a server. Nothing about it is saved.
+    func openDemo() {
+        phase = .signedIn(FakeJellyfinService(mode: .demo))
+    }
+
     /// A Keychain failure still lets someone in. They just sign in again next time.
     func signedIn(_ session: Session) {
         try? store.save(session)

@@ -1,10 +1,12 @@
 import Foundation
 import Synchronization
 
-/// Stands in for a server in tests, screenshots, and simulator runs.
+/// Stands in for a server in the demo, tests, screenshots, and simulator runs.
 struct FakeJellyfinService: JellyfinService {
     enum Mode: String {
         case library, empty, offline
+        /// What "Try the Demo" opens. Everything in it plays.
+        case demo
         /// Starts signed out. The code is approved after a few seconds.
         case signIn = "signin"
         /// Starts signed out. The code is never approved, which leaves time to use a password.
@@ -26,7 +28,7 @@ struct FakeJellyfinService: JellyfinService {
 
     func server() async throws -> ServerInfo {
         if mode == .offline { throw JellyfinError.offline }
-        return ServerInfo(name: "Living Room", version: "12.1.0")
+        return ServerInfo(name: mode == .demo ? "Demo" : "Living Room", version: "12.1.0")
     }
 
     func startQuickConnect() async throws -> QuickConnectRequest {
@@ -84,7 +86,7 @@ struct FakeJellyfinService: JellyfinService {
 
     func movies() async throws -> [MediaItem] {
         switch mode {
-        case .library, .signIn, .waiting: Self.library.map(Self.updated)
+        case .library, .demo, .signIn, .waiting: Self.library.map(Self.updated)
         case .empty: []
         case .offline: throw JellyfinError.offline
         }
@@ -93,10 +95,10 @@ struct FakeJellyfinService: JellyfinService {
     /// "Harbor Lights" can't be played, to show that message.
     func playback(for itemID: String, choices: PlaybackChoices) async throws -> PlaybackSource {
         if mode == .offline { throw JellyfinError.offline }
-        if itemID == "Harbor Lights" { throw JellyfinError.cannotPlay }
+        if itemID == "Harbor Lights", mode != .demo { throw JellyfinError.cannotPlay }
         return PlaybackSource(
-            itemID: itemID, sourceID: itemID, sessionID: "fake", url: try await FakeMovie.url(), method: .directPlay,
-            audioTracks: Self.audioTracks, audioTrackID: choices.audioTrackID ?? 1, 
+            itemID: itemID, sourceID: itemID, sessionID: "fake", url: try FakeMovie.url(), method: .directPlay,
+            audioTracks: Self.audioTracks, audioTrackID: choices.audioTrackID ?? 1,
             originalQuality: "4K, 24.6 Mbps", lowerQualities: Array(StreamingQuality.all.suffix(3))
         )
     }
@@ -142,8 +144,8 @@ struct FakeJellyfinService: JellyfinService {
         let subtitles = [SubtitleTrack(id: 3, name: "English", language: "eng"), SubtitleTrack(id: 4, name: "French", language: "fre")]
         return [
             MovieVersion(
-                id: id, name: "4K Dolby Vision", resolution: "4K", width: 3840, height: 1600, videoCodec: "HEVC", container: "MKV",
-                bitrate: 24_600_000, size: 23_600_000_000, dynamicRange: .dolbyVision, audioTracks: audioTracks, defaultAudioID: 1,
+                id: id, name: "4K HDR", resolution: "4K", width: 3840, height: 1600, videoCodec: "HEVC", container: "MKV",
+                bitrate: 24_600_000, size: 23_600_000_000, dynamicRange: .hdr, audioTracks: audioTracks, defaultAudioID: 1,
                 subtitles: subtitles
             ),
             MovieVersion(
@@ -154,8 +156,8 @@ struct FakeJellyfinService: JellyfinService {
     }
 
     private static let audioTracks = [
-        AudioTrack(id: 1, name: "English - Dolby Digital+ 5.1"),
-        AudioTrack(id: 2, name: "French - AAC Stereo"),
+        AudioTrack(id: 1, name: "English, AAC 5.1"),
+        AudioTrack(id: 2, name: "French, AAC Stereo"),
     ]
 
     static let library: [MediaItem] = [

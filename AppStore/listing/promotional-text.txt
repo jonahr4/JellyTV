@@ -1,0 +1,1 @@
+That movie store feel, for the library you already have. Big artwork, real movie pages, and the player you know. Works with your own Jellyfin server.

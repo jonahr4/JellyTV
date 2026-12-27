@@ -407,7 +407,7 @@ private final class RecordingService: JellyfinService {
             let missing = URL(filePath: "/missing.mp4")
             return PlaybackSource(itemID: itemID, sourceID: itemID, sessionID: "s", url: missing, method: .repackaged)
         }
-        return PlaybackSource(itemID: itemID, sourceID: itemID, sessionID: "s", url: try await FakeMovie.url(), method: .directPlay)
+        return PlaybackSource(itemID: itemID, sourceID: itemID, sessionID: "s", url: try FakeMovie.url(), method: .directPlay)
     }
 
     func report(_ report: PlaybackReport, for source: PlaybackSource) async throws {

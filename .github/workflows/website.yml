@@ -1,0 +1,27 @@
+name: Website
+
+# Runs only when someone starts it, after Pages is turned on in the repo's settings.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: website
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: AppStore/site
+      - id: publish
+        uses: actions/deploy-pages@v5

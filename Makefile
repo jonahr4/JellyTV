@@ -6,7 +6,7 @@ BUILD := build
 XCODEBUILD = xcodebuild -project JellyTV.xcodeproj -scheme JellyTV \
 	-destination "id=$$sim" -derivedDataPath $(BUILD)/DerivedData CODE_SIGN_IDENTITY=- -quiet
 
-.PHONY: setup generate build test screenshot verify device clean
+.PHONY: setup generate build test screenshot verify device store archive upload clean
 
 setup:
 	command -v xcodegen >/dev/null || brew install xcodegen
@@ -34,6 +34,31 @@ verify: screenshot
 # Needs a paired Apple TV and a local team ID. See docs/device.md.
 device: generate
 	scripts/device.sh
+
+# App Store pictures, videos, and website, all from the demo library. Needs Python with Pillow.
+# The first Python that has Pillow.
+PICTURES = $(shell for p in $$(which -a python3); do $$p -c "import PIL" 2>/dev/null && echo $$p && break; done)
+STORE_SHOTS = home movie version related movies show episodes player next-episode
+store: generate
+	@[ -n "$(PICTURES)" ] || { echo "Pillow is missing. Install it with: python3 -m pip install pillow"; exit 1; }
+	rm -rf $(BUILD)/Store.xcresult
+	sim=$$(scripts/simulator.sh) && TEST_RUNNER_STORE=1 $(XCODEBUILD) -parallel-testing-enabled NO -resultBundlePath $(BUILD)/Store.xcresult \
+		$(foreach t,testPictures testTabs testPlayer,-only-testing:JellyTVUITests/StoreTests/$(t)) test
+	scripts/export-screenshots.py $(BUILD)/Store.xcresult $(BUILD)/store-raw $(addprefix store-,$(STORE_SHOTS)) >/dev/null
+	$(PICTURES) scripts/make-store-art.py
+	scripts/record-preview.sh
+	xcrun swiftc -O -swift-version 5 scripts/make-preview.swift -o $(BUILD)/make-preview 2>/dev/null
+	$(BUILD)/make-preview
+	$(PICTURES) scripts/make-site.py
+	$(PICTURES) scripts/check-store.py
+
+# Builds the App Store version. Sends nothing.
+archive: generate
+	scripts/release.sh archive
+
+# Sends the last archive to App Store Connect. Only Jonah runs this.
+upload:
+	scripts/release.sh upload
 
 clean:
 	rm -rf $(BUILD) JellyTV.xcodeproj
